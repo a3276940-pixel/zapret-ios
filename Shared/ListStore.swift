@@ -95,6 +95,14 @@ enum ListStore {
         (try? String(contentsOf: user ? userURL(kind) : url(kind), encoding: .utf8)) ?? ""
     }
 
+    /// Fork additions bundled with the app (`Resources/lists/list-extra.txt`).
+    /// Kept separately from the updatable upstream lists so updates never wipe them.
+    static func extraEntries() -> [String] {
+        guard let url = Paths.resource("list-extra", ext: "txt", subdir: "lists"),
+              let text = try? String(contentsOf: url, encoding: .utf8) else { return [] }
+        return entries(text, ipset: false)
+    }
+
     static func writeUser(_ kind: ListKind, text: String) {
         try? text.write(to: userURL(kind), atomically: true, encoding: .utf8)
     }
@@ -121,14 +129,24 @@ enum ListStore {
     }
 
     static func count(_ kind: ListKind) -> Int {
-        entries(read(kind), ipset: kind.isIPSet).count + entries(read(kind, user: true), ipset: kind.isIPSet).count
+        Set(mergedEntries(kind)).count
     }
 
-    /// Merges upstream + user lists into files the engine reads.
+    /// Upstream + fork additions (general only) + user entries, lower-cased
+    /// and deduplicated in order.
+    private static func mergedEntries(_ kind: ListKind) -> [String] {
+        var items = entries(read(kind), ipset: kind.isIPSet)
+        if kind == .general { items += extraEntries() }
+        items += entries(read(kind, user: true), ipset: kind.isIPSet)
+        var seen = Set<String>()
+        return items.filter { seen.insert($0).inserted }
+    }
+
+    /// Merges upstream + fork additions + user lists into files the engine reads.
     static func prepareEngineFiles(config: AppConfig) -> EngineFiles {
         ensureInstalled()
         func merged(_ kind: ListKind) -> String {
-            let items = entries(read(kind), ipset: kind.isIPSet) + entries(read(kind, user: true), ipset: kind.isIPSet)
+            let items = mergedEntries(kind)
             let body = (items.isEmpty ? [kind.placeholder] : items).joined(separator: "\n") + "\n"
             let dst = Paths.engine.appendingPathComponent(kind.fileName)
             try? body.write(to: dst, atomically: true, encoding: .utf8)
@@ -137,7 +155,7 @@ enum ListStore {
 
         var ipsetAll: String?
         if config.ipsetMode == .loaded {
-            let items = entries(read(.ipsetAll), ipset: true) + entries(read(.ipsetAll, user: true), ipset: true)
+            let items = mergedEntries(.ipsetAll)
             // The upstream default is a single placeholder address: treat as empty.
             if items.contains(where: { $0 != ListKind.ipsetAll.placeholder }) {
                 ipsetAll = merged(.ipsetAll)

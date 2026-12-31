@@ -38,7 +38,7 @@ struct ListsView: View {
                         Text(message).font(.footnote).foregroundStyle(.secondary)
                     }
                 } footer: {
-                    Text("Источник: github.com/Flowseal/zapret-discord-youtube (lists/ и .service/ipset-service.txt).")
+                    Text("Источник: github.com/Flowseal/zapret-discord-youtube (lists/ и .service/ipset-service.txt). Встроенные дополнения форка (chess.com, Telegram web) добавляются в общий список автоматически.")
                 }
 
                 Section("Списки") {
@@ -93,6 +93,18 @@ struct ListEditorView: View {
                 Text(kind.isIPSet
                      ? "По одному IP или подсети в строке, например 203.0.113.0/24."
                      : "По одному домену в строке. Поддомены включаются автоматически.")
+            }
+
+            if kind == .general, !ListStore.extraEntries().isEmpty {
+                Section {
+                    Text(ListStore.extraEntries().joined(separator: "\n"))
+                        .font(.system(.caption, design: .monospaced))
+                        .textSelection(.enabled)
+                } header: {
+                    Text("Встроенные дополнения форка")
+                } footer: {
+                    Text("Всегда добавляются к общему списку и не стираются при обновлении из Flowseal.")
+                }
             }
 
             Section {

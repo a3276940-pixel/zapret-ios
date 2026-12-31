@@ -1,0 +1,35 @@
+# Fork-maintained additions. Always merged into the general hostlist and
+# sing-box rule-set, and never overwritten by Flowseal list updates.
+
+# chess.com and its CDN (chess.com covers www/api/play subdomains)
+chess.com
+chesscomfiles.com
+
+# Telegram web/desktop domains (TLS SNI only; does not cover MTProto app
+# traffic or IP-level blocks)
+telegram.org
+telegram.me
+t.me
+tdesktop.com
+telegram.dog
+telegram.tips
+telegramusercontent.com
+telesco.pe
+telegra.ph
+telegram-cdn.org
+cdn-telegram.org
+fragment.com
+graph.org
+
+# Custom domains carried over from the Windows/Linux zapret user lists
+tokenrouter.com
+api.tokenrouter.com
+zzz.haus
+tlauncher.org
+fastrepo.org
+tl.vg
+advancedrepository.net
+modrinth.com
+venice.ai
+civitai.com
+civitai.red

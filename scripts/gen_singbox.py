@@ -1,14 +1,17 @@
 #!/usr/bin/env python3
 """Generates singbox/zapret-domains.json (remote rule-set) from the upstream
-Flowseal lists and singbox/profile.json (remote profile that references it).
-Mirrors Shared/SingBoxProfile.swift."""
+Flowseal lists plus this fork's additions and singbox/profile.json (remote
+profile that references it). Mirrors Shared/SingBoxProfile.swift and
+Shared/ListStore.swift."""
 import json
 import os
+from pathlib import Path
 import sys
 import urllib.request
 
 UPSTREAM = "https://raw.githubusercontent.com/Flowseal/zapret-discord-youtube/main/lists/"
 LISTS = ["list-general.txt", "list-google.txt"]
+EXTRA_LISTS = [Path(__file__).resolve().parent.parent / "Resources/lists/list-extra.txt"]
 OWNER, REPO = "a3276940-pixel", "zapret-ios"
 # Must match EngineArgs.proxyPorts in Shared/EngineArgs.swift.
 PORTS = [10920, 10921, 10922, 10923]
@@ -38,6 +41,10 @@ def main(out_dir="singbox", local_lists=None):
             print(f"{name}: empty, refusing to continue", file=sys.stderr)
             return 1
         domains.update(items)
+
+    for path in EXTRA_LISTS:
+        if path.exists():
+            domains.update(entries(path.read_text(encoding="utf-8")))
 
     os.makedirs(out_dir, exist_ok=True)
     ruleset = {"version": 2, "rules": [{"domain_suffix": sorted(domains)}]}
