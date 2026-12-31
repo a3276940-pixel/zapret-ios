@@ -59,7 +59,7 @@ enum NetworkPathSelector {
                       let kind = networkKind(for: interface.type),
                       let rank = priority(of: interface.type),
                       isPhysical(name: interface.name) else { return nil }
-                return (interface, kind, rank)
+                return (interface: interface, kind: kind, rank: rank)
             }
 
         // If the path itself explicitly uses a physical type, trust that first.
@@ -134,7 +134,9 @@ enum NetworkPathSelector {
             if var candidate = candidates[name] {
                 candidate.hasAddress = candidate.hasAddress || hasAddress
                 candidates[name] = candidate
-            } else if let index = if_nametoindex(name), index > 0 {
+            } else {
+                let index = if_nametoindex(name)
+                guard index > 0 else { continue }
                 candidates[name] = Candidate(name: name,
                                              index: index,
                                              kind: kind,

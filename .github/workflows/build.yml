@@ -44,7 +44,13 @@ jobs:
           echo "BUILD=${{ github.run_number }}" >> "$GITHUB_ENV"
 
       - name: Install XcodeGen
-        run: brew install xcodegen
+        run: |
+          curl -fsSL -o /tmp/xcodegen.zip \
+            https://github.com/yonaskolb/XcodeGen/releases/download/2.49.1/xcodegen.zip
+          rm -rf /tmp/xcodegen
+          unzip -q /tmp/xcodegen.zip -d /tmp
+          echo "/tmp/xcodegen/bin" >> "$GITHUB_PATH"
+          /tmp/xcodegen/bin/xcodegen --version
 
       - name: Build native engines (byedpi, hev-socks5-tunnel)
         run: ./Native/build.sh
