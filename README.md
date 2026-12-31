@@ -103,13 +103,12 @@ UDP-фейки (QUIC, голос Discord, игры) работают **так ж
 
 ## Сборка
 
-Нужен macOS с Xcode 26+ и [XcodeGen](https://github.com/yonaskolb/XcodeGen).
+Нужен macOS с Xcode 26+. XcodeGen не требуется: проект `Zapret.xcodeproj` уже в репозитории.
 
 ```bash
 git clone --recursive https://github.com/a3276940-pixel/zapret-ios
 cd zapret-ios
 ./Native/build.sh          # byedpi + hev-socks5-tunnel → Native/build/lib
-xcodegen generate
 open Zapret.xcodeproj
 ```
 

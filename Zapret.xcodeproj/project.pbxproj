@@ -1,0 +1,770 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		013E5393C495E93C25A78A89 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0B34830BE22E2F284643A4A6 /* SettingsView.swift */; };
+		023ADA40CD89234818E99239 /* Design.swift in Sources */ = {isa = PBXBuildFile; fileRef = F47EE52C985BE7B0AAAF8F5E /* Design.swift */; };
+		05F4F84E3A8269AF42AB5D8A /* fake in Resources */ = {isa = PBXBuildFile; fileRef = 2E938FCE09634536B4B1F95A /* fake */; };
+		0C3A30FF5ACA96E10FB5D3C1 /* AppModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = C5137D7E37D3364C263E55DC /* AppModel.swift */; };
+		0E723F268B903BC66B00E1D2 /* SingBoxProfile.swift in Sources */ = {isa = PBXBuildFile; fileRef = 620CBAB8EE204827B934D016 /* SingBoxProfile.swift */; };
+		0F64567274B2080CE09AA90E /* AppConfig.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB6D63813DF767AD736FC8CE /* AppConfig.swift */; };
+		10DAD7B06EC41F150B16D95A /* Strategy.swift in Sources */ = {isa = PBXBuildFile; fileRef = 790BC6450EC8B36B8A4E08F0 /* Strategy.swift */; };
+		1D87FCEF0E552C147FD3CFF5 /* TunFD.c in Sources */ = {isa = PBXBuildFile; fileRef = E35825BB0122F468D95BC5C0 /* TunFD.c */; };
+		210AC306E9E2F116BC04A6F4 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0B34830BE22E2F284643A4A6 /* SettingsView.swift */; };
+		266827DD520DF8B644F0DB3E /* Log.swift in Sources */ = {isa = PBXBuildFile; fileRef = 81572C6C1A9C01CDC0B7C76A /* Log.swift */; };
+		2D20DBEC99454E1913A9B2F0 /* AppConfig.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB6D63813DF767AD736FC8CE /* AppConfig.swift */; };
+		30958CBCFA1EAA865EB35AF8 /* ListStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2922A1B56EB46AD5AA8090D9 /* ListStore.swift */; };
+		314AF73A112212177B8114BE /* StrategiesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9A4EA27ACAB6CBF0B66BD572 /* StrategiesView.swift */; };
+		4BADDF967D945F6AB2B33B0E /* AppModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = C5137D7E37D3364C263E55DC /* AppModel.swift */; };
+		4BDB7CDDC14625CC7DD1BF78 /* AppIdentity.swift in Sources */ = {isa = PBXBuildFile; fileRef = 875F864508AA1DCC529DB93D /* AppIdentity.swift */; };
+		4EE76AB12C429C9DCB39D4BB /* ListsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B76E1CCF767427E3A2C28758 /* ListsView.swift */; };
+		5E695702CC7C6F81D3BD1691 /* PacketTunnelProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = CFF6CA208E9EC1075678348A /* PacketTunnelProvider.swift */; };
+		5FB6BD0632BB1AE75055EA11 /* ProxyController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 152AF382A09923ADDA5104C7 /* ProxyController.swift */; };
+		61EF399D498A29932756B7B6 /* AppIdentity.swift in Sources */ = {isa = PBXBuildFile; fileRef = 875F864508AA1DCC529DB93D /* AppIdentity.swift */; };
+		63E3ABB720157F8F49EA4B7B /* LogsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4E10B5CCDDB4BBA012197ACE /* LogsView.swift */; };
+		66B812DB33021C1ADF0BA585 /* TunnelMessages.swift in Sources */ = {isa = PBXBuildFile; fileRef = 63D0BEA9C0F3FDCEBB505B99 /* TunnelMessages.swift */; };
+		67FD192666BBD6237AF6CA5C /* EngineRunner.swift in Sources */ = {isa = PBXBuildFile; fileRef = A817A71FFC0BE4478AC56367 /* EngineRunner.swift */; };
+		6866D11DAF94B6411B46CEF1 /* ZapretTunnel.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = F252F1C4BE42202FD34D4F91 /* ZapretTunnel.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		6BE026C6FBD9082EF741D5BD /* lists in Resources */ = {isa = PBXBuildFile; fileRef = A52545C395B6107FD83AB48D /* lists */; };
+		6CA3C327723FE62B35E972CB /* Log.swift in Sources */ = {isa = PBXBuildFile; fileRef = 81572C6C1A9C01CDC0B7C76A /* Log.swift */; };
+		71F0169C384B9AB0ECD61972 /* HomeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BC8E7597774789F4DC785554 /* HomeView.swift */; };
+		73C27CEEBE08D54B766458D6 /* LogsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4E10B5CCDDB4BBA012197ACE /* LogsView.swift */; };
+		770692DD09482F96A9ED39D6 /* HomeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BC8E7597774789F4DC785554 /* HomeView.swift */; };
+		783C077183F3BCD3DA0A9510 /* lists in Resources */ = {isa = PBXBuildFile; fileRef = A52545C395B6107FD83AB48D /* lists */; };
+		787A6768D011864BA698FB07 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = FAE462B16ABA97D04A3EDF39 /* Assets.xcassets */; };
+		7F03DCE3046E2E6CDC1B326B /* ZAPRET-DISCORD-YOUTUBE-LICENSE.txt in Resources */ = {isa = PBXBuildFile; fileRef = BB437516FB13E7F46DEA51C5 /* ZAPRET-DISCORD-YOUTUBE-LICENSE.txt */; };
+		826CA3B970EB4FF2FCA27C4A /* EngineRunner.swift in Sources */ = {isa = PBXBuildFile; fileRef = A817A71FFC0BE4478AC56367 /* EngineRunner.swift */; };
+		83538258C3A3D33F099C3ACC /* AppIdentity.swift in Sources */ = {isa = PBXBuildFile; fileRef = 875F864508AA1DCC529DB93D /* AppIdentity.swift */; };
+		89CC2FED1285CAA49A2501DE /* StrategyTester.swift in Sources */ = {isa = PBXBuildFile; fileRef = 09DC7CEBB09F875466542182 /* StrategyTester.swift */; };
+		8F56728298BEC76B7FCBF864 /* ListStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2922A1B56EB46AD5AA8090D9 /* ListStore.swift */; };
+		8F9D9288D14F4F3AD4C26F76 /* Strategy.swift in Sources */ = {isa = PBXBuildFile; fileRef = 790BC6450EC8B36B8A4E08F0 /* Strategy.swift */; };
+		919FC170BC82EAB60B151119 /* ZapretApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 929BAF487B35B1E5F1CC6D50 /* ZapretApp.swift */; };
+		97155502D62EFB33F74EF673 /* SingBoxProfile.swift in Sources */ = {isa = PBXBuildFile; fileRef = 620CBAB8EE204827B934D016 /* SingBoxProfile.swift */; };
+		98EB5D225D0951A4A4C40D2B /* TesterView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A831437B4CA9390C2F6FCB48 /* TesterView.swift */; };
+		98F2A6296235BB409B12961B /* NetworkPath.swift in Sources */ = {isa = PBXBuildFile; fileRef = E1EC13881EED37B5451796A1 /* NetworkPath.swift */; };
+		9938AC0636203AB940F90B01 /* lists in Resources */ = {isa = PBXBuildFile; fileRef = A52545C395B6107FD83AB48D /* lists */; };
+		9BB3FC64E799BB6471111BC4 /* NetworkPath.swift in Sources */ = {isa = PBXBuildFile; fileRef = E1EC13881EED37B5451796A1 /* NetworkPath.swift */; };
+		9D39D29DDF20BA960E137002 /* TunnelManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = BE40CCBDE0BC8EA9D25BE049 /* TunnelManager.swift */; };
+		A1776FFDE8C66C12904882AA /* Design.swift in Sources */ = {isa = PBXBuildFile; fileRef = F47EE52C985BE7B0AAAF8F5E /* Design.swift */; };
+		A18D1B73443DC76D8343F1B2 /* NetworkPath.swift in Sources */ = {isa = PBXBuildFile; fileRef = E1EC13881EED37B5451796A1 /* NetworkPath.swift */; };
+		A3CB0035F9AD0DA5D3FF3F79 /* ZapretApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 929BAF487B35B1E5F1CC6D50 /* ZapretApp.swift */; };
+		ACA640C97B9F8587C923D9BF /* StrategiesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9A4EA27ACAB6CBF0B66BD572 /* StrategiesView.swift */; };
+		B194EC5B6589D158055483D8 /* Strategy.swift in Sources */ = {isa = PBXBuildFile; fileRef = 790BC6450EC8B36B8A4E08F0 /* Strategy.swift */; };
+		C2D9143616FE903760023CB5 /* EngineArgs.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1F5431A54A3258BE713AC44D /* EngineArgs.swift */; };
+		C3E2E6E27EF63F0842E0FAB8 /* TunnelManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = BE40CCBDE0BC8EA9D25BE049 /* TunnelManager.swift */; };
+		CB63231350A12EFF57F098E5 /* AppConfig.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB6D63813DF767AD736FC8CE /* AppConfig.swift */; };
+		CBF037C7D5313EE45DA8B5EA /* UpdateChecker.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7ED969699A8F55CCB2C368C0 /* UpdateChecker.swift */; };
+		CE63E11E562512C0F071A4E4 /* ProxySetupView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4857E3924313A8C72B16528C /* ProxySetupView.swift */; };
+		CF792707F6B98FA9A4E7DA77 /* ZAPRET-DISCORD-YOUTUBE-LICENSE.txt in Resources */ = {isa = PBXBuildFile; fileRef = BB437516FB13E7F46DEA51C5 /* ZAPRET-DISCORD-YOUTUBE-LICENSE.txt */; };
+		D1E4CBACBCD7FF96AC95679D /* Log.swift in Sources */ = {isa = PBXBuildFile; fileRef = 81572C6C1A9C01CDC0B7C76A /* Log.swift */; };
+		D2EA8ACA134F22CD26789C83 /* TunnelMessages.swift in Sources */ = {isa = PBXBuildFile; fileRef = 63D0BEA9C0F3FDCEBB505B99 /* TunnelMessages.swift */; };
+		D33F6DA19738A8F8626A715A /* EngineArgs.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1F5431A54A3258BE713AC44D /* EngineArgs.swift */; };
+		D7C24605BA77CB948C44CE70 /* ListStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2922A1B56EB46AD5AA8090D9 /* ListStore.swift */; };
+		DB046B3F6718F94122527994 /* ProxySetupView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4857E3924313A8C72B16528C /* ProxySetupView.swift */; };
+		DE6ED43F741B5E6B3E96DC9C /* ProxyController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 152AF382A09923ADDA5104C7 /* ProxyController.swift */; };
+		E0EE2DCA508178446AD754E6 /* EngineArgs.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1F5431A54A3258BE713AC44D /* EngineArgs.swift */; };
+		E6E4774D110ACB346B6D5A5F /* StrategyTester.swift in Sources */ = {isa = PBXBuildFile; fileRef = 09DC7CEBB09F875466542182 /* StrategyTester.swift */; };
+		E955DF94FC88B3DA925F81DE /* UpdateChecker.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7ED969699A8F55CCB2C368C0 /* UpdateChecker.swift */; };
+		E9D194333381D080A15D71C1 /* SingBoxProfile.swift in Sources */ = {isa = PBXBuildFile; fileRef = 620CBAB8EE204827B934D016 /* SingBoxProfile.swift */; };
+		EA0FB955911C57A6D254AD3A /* TesterView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A831437B4CA9390C2F6FCB48 /* TesterView.swift */; };
+		EAE64E0701D241699D215F84 /* EngineRunner.swift in Sources */ = {isa = PBXBuildFile; fileRef = A817A71FFC0BE4478AC56367 /* EngineRunner.swift */; };
+		EC7AABA06A38548BEB13D951 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = FAE462B16ABA97D04A3EDF39 /* Assets.xcassets */; };
+		F1862FF2223BE84FE342D244 /* fake in Resources */ = {isa = PBXBuildFile; fileRef = 2E938FCE09634536B4B1F95A /* fake */; };
+		F6A022DB5DA17F709BB925B6 /* TunnelMessages.swift in Sources */ = {isa = PBXBuildFile; fileRef = 63D0BEA9C0F3FDCEBB505B99 /* TunnelMessages.swift */; };
+		F7643ADE108FA250ECCB17DD /* fake in Resources */ = {isa = PBXBuildFile; fileRef = 2E938FCE09634536B4B1F95A /* fake */; };
+		FEBADE988EB08EEFCE17F30A /* ListsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B76E1CCF767427E3A2C28758 /* ListsView.swift */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		8F7F9E41299BC2F846E0C48F /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = A3363478DCF344DB6EFCB450 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 7B1F6E6F156F500D5C8EB479;
+			remoteInfo = ZapretTunnel;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		FDAAB0F611830690BEA90126 /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				6866D11DAF94B6411B46CEF1 /* ZapretTunnel.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
+
+/* Begin PBXFileReference section */
+		09DC7CEBB09F875466542182 /* StrategyTester.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StrategyTester.swift; sourceTree = "<group>"; };
+		0B34830BE22E2F284643A4A6 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
+		152AF382A09923ADDA5104C7 /* ProxyController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProxyController.swift; sourceTree = "<group>"; };
+		1EC95AD5E1703A6548902DBC /* Zapret.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = Zapret.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		1F5431A54A3258BE713AC44D /* EngineArgs.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EngineArgs.swift; sourceTree = "<group>"; };
+		2922A1B56EB46AD5AA8090D9 /* ListStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ListStore.swift; sourceTree = "<group>"; };
+		2E938FCE09634536B4B1F95A /* fake */ = {isa = PBXFileReference; lastKnownFileType = folder; name = fake; path = Resources/fake; sourceTree = SOURCE_ROOT; };
+		4857E3924313A8C72B16528C /* ProxySetupView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProxySetupView.swift; sourceTree = "<group>"; };
+		4E10B5CCDDB4BBA012197ACE /* LogsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LogsView.swift; sourceTree = "<group>"; };
+		620CBAB8EE204827B934D016 /* SingBoxProfile.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SingBoxProfile.swift; sourceTree = "<group>"; };
+		63D0BEA9C0F3FDCEBB505B99 /* TunnelMessages.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TunnelMessages.swift; sourceTree = "<group>"; };
+		790BC6450EC8B36B8A4E08F0 /* Strategy.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Strategy.swift; sourceTree = "<group>"; };
+		7ED969699A8F55CCB2C368C0 /* UpdateChecker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UpdateChecker.swift; sourceTree = "<group>"; };
+		81572C6C1A9C01CDC0B7C76A /* Log.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Log.swift; sourceTree = "<group>"; };
+		86196F7CC554C1B7094D68B3 /* TunFD.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = TunFD.h; sourceTree = "<group>"; };
+		875F864508AA1DCC529DB93D /* AppIdentity.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppIdentity.swift; sourceTree = "<group>"; };
+		929BAF487B35B1E5F1CC6D50 /* ZapretApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ZapretApp.swift; sourceTree = "<group>"; };
+		9A4EA27ACAB6CBF0B66BD572 /* StrategiesView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StrategiesView.swift; sourceTree = "<group>"; };
+		A52545C395B6107FD83AB48D /* lists */ = {isa = PBXFileReference; lastKnownFileType = folder; name = lists; path = Resources/lists; sourceTree = SOURCE_ROOT; };
+		A817A71FFC0BE4478AC56367 /* EngineRunner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EngineRunner.swift; sourceTree = "<group>"; };
+		A831437B4CA9390C2F6FCB48 /* TesterView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TesterView.swift; sourceTree = "<group>"; };
+		B76E1CCF767427E3A2C28758 /* ListsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ListsView.swift; sourceTree = "<group>"; };
+		BB437516FB13E7F46DEA51C5 /* ZAPRET-DISCORD-YOUTUBE-LICENSE.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = "ZAPRET-DISCORD-YOUTUBE-LICENSE.txt"; sourceTree = "<group>"; };
+		BB6D63813DF767AD736FC8CE /* AppConfig.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppConfig.swift; sourceTree = "<group>"; };
+		BC8E7597774789F4DC785554 /* HomeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeView.swift; sourceTree = "<group>"; };
+		BE40CCBDE0BC8EA9D25BE049 /* TunnelManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TunnelManager.swift; sourceTree = "<group>"; };
+		C23EC326A5A2559C4ADFA0D3 /* ZapretLite.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = ZapretLite.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		C5137D7E37D3364C263E55DC /* AppModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppModel.swift; sourceTree = "<group>"; };
+		CFF6CA208E9EC1075678348A /* PacketTunnelProvider.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PacketTunnelProvider.swift; sourceTree = "<group>"; };
+		E1EC13881EED37B5451796A1 /* NetworkPath.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NetworkPath.swift; sourceTree = "<group>"; };
+		E35825BB0122F468D95BC5C0 /* TunFD.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = TunFD.c; sourceTree = "<group>"; };
+		F252F1C4BE42202FD34D4F91 /* ZapretTunnel.appex */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = "wrapper.app-extension"; path = ZapretTunnel.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		F47EE52C985BE7B0AAAF8F5E /* Design.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Design.swift; sourceTree = "<group>"; };
+		FAE462B16ABA97D04A3EDF39 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXGroup section */
+		0FF0F534AB6191AC1A3F7106 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				1EC95AD5E1703A6548902DBC /* Zapret.app */,
+				C23EC326A5A2559C4ADFA0D3 /* ZapretLite.app */,
+				F252F1C4BE42202FD34D4F91 /* ZapretTunnel.appex */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		40B49C31DD64ADF519CDDB83 /* Resources */ = {
+			isa = PBXGroup;
+			children = (
+				2E938FCE09634536B4B1F95A /* fake */,
+				A52545C395B6107FD83AB48D /* lists */,
+				BB437516FB13E7F46DEA51C5 /* ZAPRET-DISCORD-YOUTUBE-LICENSE.txt */,
+			);
+			path = Resources;
+			sourceTree = "<group>";
+		};
+		5CD6121ADFE513E800976C47 /* Shared */ = {
+			isa = PBXGroup;
+			children = (
+				BB6D63813DF767AD736FC8CE /* AppConfig.swift */,
+				875F864508AA1DCC529DB93D /* AppIdentity.swift */,
+				1F5431A54A3258BE713AC44D /* EngineArgs.swift */,
+				A817A71FFC0BE4478AC56367 /* EngineRunner.swift */,
+				2922A1B56EB46AD5AA8090D9 /* ListStore.swift */,
+				81572C6C1A9C01CDC0B7C76A /* Log.swift */,
+				E1EC13881EED37B5451796A1 /* NetworkPath.swift */,
+				620CBAB8EE204827B934D016 /* SingBoxProfile.swift */,
+				790BC6450EC8B36B8A4E08F0 /* Strategy.swift */,
+				63D0BEA9C0F3FDCEBB505B99 /* TunnelMessages.swift */,
+			);
+			path = Shared;
+			sourceTree = "<group>";
+		};
+		73FA4C7E5403BA7F9E0E8E43 /* Views */ = {
+			isa = PBXGroup;
+			children = (
+				F47EE52C985BE7B0AAAF8F5E /* Design.swift */,
+				BC8E7597774789F4DC785554 /* HomeView.swift */,
+				B76E1CCF767427E3A2C28758 /* ListsView.swift */,
+				4E10B5CCDDB4BBA012197ACE /* LogsView.swift */,
+				4857E3924313A8C72B16528C /* ProxySetupView.swift */,
+				0B34830BE22E2F284643A4A6 /* SettingsView.swift */,
+				9A4EA27ACAB6CBF0B66BD572 /* StrategiesView.swift */,
+				A831437B4CA9390C2F6FCB48 /* TesterView.swift */,
+			);
+			path = Views;
+			sourceTree = "<group>";
+		};
+		9EE94F922A7C2E43150CAD9D /* App */ = {
+			isa = PBXGroup;
+			children = (
+				C5137D7E37D3364C263E55DC /* AppModel.swift */,
+				FAE462B16ABA97D04A3EDF39 /* Assets.xcassets */,
+				152AF382A09923ADDA5104C7 /* ProxyController.swift */,
+				09DC7CEBB09F875466542182 /* StrategyTester.swift */,
+				BE40CCBDE0BC8EA9D25BE049 /* TunnelManager.swift */,
+				7ED969699A8F55CCB2C368C0 /* UpdateChecker.swift */,
+				929BAF487B35B1E5F1CC6D50 /* ZapretApp.swift */,
+				73FA4C7E5403BA7F9E0E8E43 /* Views */,
+			);
+			path = App;
+			sourceTree = "<group>";
+		};
+		9F126B68BA860B92F59527ED = {
+			isa = PBXGroup;
+			children = (
+				9EE94F922A7C2E43150CAD9D /* App */,
+				40B49C31DD64ADF519CDDB83 /* Resources */,
+				5CD6121ADFE513E800976C47 /* Shared */,
+				E3447CADA75CC324F190E362 /* Tunnel */,
+				0FF0F534AB6191AC1A3F7106 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		E3447CADA75CC324F190E362 /* Tunnel */ = {
+			isa = PBXGroup;
+			children = (
+				CFF6CA208E9EC1075678348A /* PacketTunnelProvider.swift */,
+				E35825BB0122F468D95BC5C0 /* TunFD.c */,
+				86196F7CC554C1B7094D68B3 /* TunFD.h */,
+			);
+			path = Tunnel;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		75BE0585B613373E6AC8D54B /* ZapretLite */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 9DC47C8A6B09FDCDEC5584D8 /* Build configuration list for PBXNativeTarget "ZapretLite" */;
+			buildPhases = (
+				176C926B071DE6115F4071F7 /* Sources */,
+				E8F92224CAFA81A5F77E2C06 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = ZapretLite;
+			packageProductDependencies = (
+			);
+			productName = ZapretLite;
+			productReference = C23EC326A5A2559C4ADFA0D3 /* ZapretLite.app */;
+			productType = "com.apple.product-type.application";
+		};
+		7B1F6E6F156F500D5C8EB479 /* ZapretTunnel */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 40D92E330E2BF3602B5DBD09 /* Build configuration list for PBXNativeTarget "ZapretTunnel" */;
+			buildPhases = (
+				F7FD901F712FAFA6F0A51ABC /* Sources */,
+				79DFCFB6F79803721919A39E /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = ZapretTunnel;
+			packageProductDependencies = (
+			);
+			productName = ZapretTunnel;
+			productReference = F252F1C4BE42202FD34D4F91 /* ZapretTunnel.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
+		D50460798B2700D33D7F3109 /* Zapret */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 483CC2142B25119DEA12C01A /* Build configuration list for PBXNativeTarget "Zapret" */;
+			buildPhases = (
+				E5257B615521BFE59A773C82 /* Sources */,
+				C6D74FA9719909B161A7AFE2 /* Resources */,
+				FDAAB0F611830690BEA90126 /* Embed Foundation Extensions */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				B35885F75D7CE7E1B07D20B1 /* PBXTargetDependency */,
+			);
+			name = Zapret;
+			packageProductDependencies = (
+			);
+			productName = Zapret;
+			productReference = 1EC95AD5E1703A6548902DBC /* Zapret.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		A3363478DCF344DB6EFCB450 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastUpgradeCheck = 1600;
+				TargetAttributes = {
+				};
+			};
+			buildConfigurationList = C9642D94473BF820DCC95AB5 /* Build configuration list for PBXProject "Zapret" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				Base,
+				en,
+			);
+			mainGroup = 9F126B68BA860B92F59527ED;
+			minimizedProjectReferenceProxies = 1;
+			preferredProjectObjectVersion = 77;
+			productRefGroup = 0FF0F534AB6191AC1A3F7106 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				D50460798B2700D33D7F3109 /* Zapret */,
+				7B1F6E6F156F500D5C8EB479 /* ZapretTunnel */,
+				75BE0585B613373E6AC8D54B /* ZapretLite */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		79DFCFB6F79803721919A39E /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				F1862FF2223BE84FE342D244 /* fake in Resources */,
+				6BE026C6FBD9082EF741D5BD /* lists in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		C6D74FA9719909B161A7AFE2 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				EC7AABA06A38548BEB13D951 /* Assets.xcassets in Resources */,
+				CF792707F6B98FA9A4E7DA77 /* ZAPRET-DISCORD-YOUTUBE-LICENSE.txt in Resources */,
+				F7643ADE108FA250ECCB17DD /* fake in Resources */,
+				9938AC0636203AB940F90B01 /* lists in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		E8F92224CAFA81A5F77E2C06 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				787A6768D011864BA698FB07 /* Assets.xcassets in Resources */,
+				7F03DCE3046E2E6CDC1B326B /* ZAPRET-DISCORD-YOUTUBE-LICENSE.txt in Resources */,
+				05F4F84E3A8269AF42AB5D8A /* fake in Resources */,
+				783C077183F3BCD3DA0A9510 /* lists in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		176C926B071DE6115F4071F7 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				0F64567274B2080CE09AA90E /* AppConfig.swift in Sources */,
+				83538258C3A3D33F099C3ACC /* AppIdentity.swift in Sources */,
+				4BADDF967D945F6AB2B33B0E /* AppModel.swift in Sources */,
+				023ADA40CD89234818E99239 /* Design.swift in Sources */,
+				E0EE2DCA508178446AD754E6 /* EngineArgs.swift in Sources */,
+				EAE64E0701D241699D215F84 /* EngineRunner.swift in Sources */,
+				770692DD09482F96A9ED39D6 /* HomeView.swift in Sources */,
+				30958CBCFA1EAA865EB35AF8 /* ListStore.swift in Sources */,
+				FEBADE988EB08EEFCE17F30A /* ListsView.swift in Sources */,
+				6CA3C327723FE62B35E972CB /* Log.swift in Sources */,
+				63E3ABB720157F8F49EA4B7B /* LogsView.swift in Sources */,
+				98F2A6296235BB409B12961B /* NetworkPath.swift in Sources */,
+				DE6ED43F741B5E6B3E96DC9C /* ProxyController.swift in Sources */,
+				DB046B3F6718F94122527994 /* ProxySetupView.swift in Sources */,
+				013E5393C495E93C25A78A89 /* SettingsView.swift in Sources */,
+				0E723F268B903BC66B00E1D2 /* SingBoxProfile.swift in Sources */,
+				ACA640C97B9F8587C923D9BF /* StrategiesView.swift in Sources */,
+				8F9D9288D14F4F3AD4C26F76 /* Strategy.swift in Sources */,
+				E6E4774D110ACB346B6D5A5F /* StrategyTester.swift in Sources */,
+				EA0FB955911C57A6D254AD3A /* TesterView.swift in Sources */,
+				9D39D29DDF20BA960E137002 /* TunnelManager.swift in Sources */,
+				F6A022DB5DA17F709BB925B6 /* TunnelMessages.swift in Sources */,
+				E955DF94FC88B3DA925F81DE /* UpdateChecker.swift in Sources */,
+				919FC170BC82EAB60B151119 /* ZapretApp.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		E5257B615521BFE59A773C82 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				CB63231350A12EFF57F098E5 /* AppConfig.swift in Sources */,
+				4BDB7CDDC14625CC7DD1BF78 /* AppIdentity.swift in Sources */,
+				0C3A30FF5ACA96E10FB5D3C1 /* AppModel.swift in Sources */,
+				A1776FFDE8C66C12904882AA /* Design.swift in Sources */,
+				D33F6DA19738A8F8626A715A /* EngineArgs.swift in Sources */,
+				826CA3B970EB4FF2FCA27C4A /* EngineRunner.swift in Sources */,
+				71F0169C384B9AB0ECD61972 /* HomeView.swift in Sources */,
+				8F56728298BEC76B7FCBF864 /* ListStore.swift in Sources */,
+				4EE76AB12C429C9DCB39D4BB /* ListsView.swift in Sources */,
+				266827DD520DF8B644F0DB3E /* Log.swift in Sources */,
+				73C27CEEBE08D54B766458D6 /* LogsView.swift in Sources */,
+				9BB3FC64E799BB6471111BC4 /* NetworkPath.swift in Sources */,
+				5FB6BD0632BB1AE75055EA11 /* ProxyController.swift in Sources */,
+				CE63E11E562512C0F071A4E4 /* ProxySetupView.swift in Sources */,
+				210AC306E9E2F116BC04A6F4 /* SettingsView.swift in Sources */,
+				97155502D62EFB33F74EF673 /* SingBoxProfile.swift in Sources */,
+				314AF73A112212177B8114BE /* StrategiesView.swift in Sources */,
+				10DAD7B06EC41F150B16D95A /* Strategy.swift in Sources */,
+				89CC2FED1285CAA49A2501DE /* StrategyTester.swift in Sources */,
+				98EB5D225D0951A4A4C40D2B /* TesterView.swift in Sources */,
+				C3E2E6E27EF63F0842E0FAB8 /* TunnelManager.swift in Sources */,
+				66B812DB33021C1ADF0BA585 /* TunnelMessages.swift in Sources */,
+				CBF037C7D5313EE45DA8B5EA /* UpdateChecker.swift in Sources */,
+				A3CB0035F9AD0DA5D3FF3F79 /* ZapretApp.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		F7FD901F712FAFA6F0A51ABC /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				2D20DBEC99454E1913A9B2F0 /* AppConfig.swift in Sources */,
+				61EF399D498A29932756B7B6 /* AppIdentity.swift in Sources */,
+				C2D9143616FE903760023CB5 /* EngineArgs.swift in Sources */,
+				67FD192666BBD6237AF6CA5C /* EngineRunner.swift in Sources */,
+				D7C24605BA77CB948C44CE70 /* ListStore.swift in Sources */,
+				D1E4CBACBCD7FF96AC95679D /* Log.swift in Sources */,
+				A18D1B73443DC76D8343F1B2 /* NetworkPath.swift in Sources */,
+				5E695702CC7C6F81D3BD1691 /* PacketTunnelProvider.swift in Sources */,
+				E9D194333381D080A15D71C1 /* SingBoxProfile.swift in Sources */,
+				B194EC5B6589D158055483D8 /* Strategy.swift in Sources */,
+				1D87FCEF0E552C147FD3CFF5 /* TunFD.c in Sources */,
+				D2EA8ACA134F22CD26789C83 /* TunnelMessages.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		B35885F75D7CE7E1B07D20B1 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 7B1F6E6F156F500D5C8EB479 /* ZapretTunnel */;
+			targetProxy = 8F7F9E41299BC2F846E0C48F /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		347233ED71A81DA77D211AB1 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 1;
+				DEAD_CODE_STRIPPING = YES;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_BITCODE = NO;
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				HEADER_SEARCH_PATHS = (
+					"$(SRCROOT)/Native/include",
+					"$(SRCROOT)/Native/build/include",
+				);
+				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
+				LIBRARY_SEARCH_PATHS = (
+					"$(SRCROOT)/Native/build/lib",
+				);
+				MARKETING_VERSION = 1.1.2;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		39F220DD0E6647CB9EA69E47 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = Tunnel/ZapretTunnel.entitlements;
+				INFOPLIST_FILE = Tunnel/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				OTHER_LDFLAGS = (
+					"-lciadpi",
+					"-lhev",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = io.github.absolute2007.zapret.tunnel;
+				PRODUCT_NAME = ZapretTunnel;
+				SDKROOT = iphoneos;
+				SWIFT_OBJC_BRIDGING_HEADER = "Tunnel/Tunnel-Bridging-Header.h";
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		47FC2D03F36D25ED79B7B50E /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				INFOPLIST_FILE = Lite/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				OTHER_LDFLAGS = (
+					"-lciadpi",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = io.github.absolute2007.zapret.lite;
+				PRODUCT_NAME = ZapretLite;
+				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) LITE";
+				SWIFT_OBJC_BRIDGING_HEADER = "App/App-Bridging-Header.h";
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		62AA5A761F93FE321D454EF6 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = App/Zapret.entitlements;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				INFOPLIST_FILE = App/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				OTHER_LDFLAGS = (
+					"-lciadpi",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = io.github.absolute2007.zapret;
+				PRODUCT_NAME = Zapret;
+				SDKROOT = iphoneos;
+				SWIFT_OBJC_BRIDGING_HEADER = "App/App-Bridging-Header.h";
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		8567A5156DCC5023A828137F /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 1;
+				DEAD_CODE_STRIPPING = YES;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_BITCODE = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"$(inherited)",
+					"DEBUG=1",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				HEADER_SEARCH_PATHS = (
+					"$(SRCROOT)/Native/include",
+					"$(SRCROOT)/Native/build/include",
+				);
+				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
+				LIBRARY_SEARCH_PATHS = (
+					"$(SRCROOT)/Native/build/lib",
+				);
+				MARKETING_VERSION = 1.1.2;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		9B5A8FDE71193DAD5A30DF69 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = Tunnel/ZapretTunnel.entitlements;
+				INFOPLIST_FILE = Tunnel/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				OTHER_LDFLAGS = (
+					"-lciadpi",
+					"-lhev",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = io.github.absolute2007.zapret.tunnel;
+				PRODUCT_NAME = ZapretTunnel;
+				SDKROOT = iphoneos;
+				SWIFT_OBJC_BRIDGING_HEADER = "Tunnel/Tunnel-Bridging-Header.h";
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		A1E9B54A12E890571E5AA659 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				INFOPLIST_FILE = Lite/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				OTHER_LDFLAGS = (
+					"-lciadpi",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = io.github.absolute2007.zapret.lite;
+				PRODUCT_NAME = ZapretLite;
+				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) LITE";
+				SWIFT_OBJC_BRIDGING_HEADER = "App/App-Bridging-Header.h";
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		D91A5599BEC6704C0DB5934E /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = App/Zapret.entitlements;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				INFOPLIST_FILE = App/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				OTHER_LDFLAGS = (
+					"-lciadpi",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = io.github.absolute2007.zapret;
+				PRODUCT_NAME = Zapret;
+				SDKROOT = iphoneos;
+				SWIFT_OBJC_BRIDGING_HEADER = "App/App-Bridging-Header.h";
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		40D92E330E2BF3602B5DBD09 /* Build configuration list for PBXNativeTarget "ZapretTunnel" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				9B5A8FDE71193DAD5A30DF69 /* Debug */,
+				39F220DD0E6647CB9EA69E47 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		483CC2142B25119DEA12C01A /* Build configuration list for PBXNativeTarget "Zapret" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				D91A5599BEC6704C0DB5934E /* Debug */,
+				62AA5A761F93FE321D454EF6 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		9DC47C8A6B09FDCDEC5584D8 /* Build configuration list for PBXNativeTarget "ZapretLite" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				47FC2D03F36D25ED79B7B50E /* Debug */,
+				A1E9B54A12E890571E5AA659 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		C9642D94473BF820DCC95AB5 /* Build configuration list for PBXProject "Zapret" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				8567A5156DCC5023A828137F /* Debug */,
+				347233ED71A81DA77D211AB1 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = A3363478DCF344DB6EFCB450 /* Project object */;
+}
