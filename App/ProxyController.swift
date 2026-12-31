@@ -28,6 +28,7 @@ final class ProxyController {
     @ObservationIgnored private var monitor: NWPathMonitor?
     @ObservationIgnored private var config = AppConfig()
     @ObservationIgnored private var pendingRestart: Task<Void, Never>?
+    @ObservationIgnored private var interfaceIndex: UInt32 = 0
 
     var isRunning: Bool { state == .running }
 
@@ -127,40 +128,55 @@ final class ProxyController {
     // MARK: - Physical interface tracking
 
     private func startMonitor() {
-        // Excluding .other hides utun interfaces of the VPN client, so the
-        // path always describes the real Wi-Fi / cellular link.
-        let monitor = NWPathMonitor(prohibitedInterfaceTypes: [.other, .loopback])
+        // Do not rely on NWPathMonitor's primary interface: while a VPN owns
+        // the default route it is a `utun` interface, which would send the
+        // engine's own connections straight back into the VPN. Resolve the
+        // underlying physical uplink explicitly instead.
+        let monitor = NWPathMonitor()
         monitor.pathUpdateHandler = { [weak self] path in
-            let iface = path.availableInterfaces.first { path.usesInterfaceType($0.type) }
-                ?? path.availableInterfaces.first
-            let kind: NetworkKind
-            switch iface?.type {
-            case .wifi?, .wiredEthernet?: kind = .wifi
-            case .cellular?: kind = .cellular
-            default: kind = .other
-            }
-            let index = iface.map { UInt32($0.index) } ?? 0
-            let name = iface?.name
-            Task { @MainActor in self?.pathChanged(kind: kind, index: index, name: name) }
+            let selection = NetworkPathSelector.select(from: path)
+            Task { @MainActor in self?.pathChanged(selection) }
         }
         monitor.start(queue: DispatchQueue(label: "zapret.proxy.path"))
         self.monitor = monitor
     }
 
-    private func pathChanged(kind: NetworkKind, index: UInt32, name: String?) {
-        // Applies to new connections immediately, no restart required.
-        zdpi_set_bound_interface(index)
-        interfaceName = name
-        guard kind != network else { return }
-        let old = network
-        network = kind
-        guard isRunning, old != .other else { return }
-        Log.write("proxy: network \(old.rawValue) → \(kind.rawValue)")
+    private func pathChanged(_ selection: UplinkInterface?) {
+        // No physical uplink is available right now (handover, airplane mode,
+        // or only a tunnel left). Keep the previous binding: falling back to
+        // the VPN tunnel would create a routing loop.
+        guard let selection else { return }
+
+        let indexChanged = selection.index != interfaceIndex
+        let nameChanged = selection.name != interfaceName
+        let kindChanged = selection.kind != network
+        let oldName = interfaceName
+        if indexChanged {
+            interfaceIndex = selection.index
+            // Applies to new connections immediately, no restart required.
+            zdpi_set_bound_interface(selection.index)
+        }
+        interfaceName = selection.name
+
+        guard kindChanged || indexChanged || nameChanged else { return }
+        let oldKind = network
+        if kindChanged { network = selection.kind }
+
+        guard isRunning else { return }
+        if kindChanged && oldKind != .other {
+            Log.write("proxy: network \(oldKind.rawValue) → \(selection.kind.rawValue), iface=\(selection.name)")
+        } else if indexChanged {
+            Log.write("proxy: interface \(oldName ?? "—") → \(selection.name)")
+        }
+        scheduleRestart(reason: kindChanged ? "network \(selection.kind.rawValue)" : "interface \(selection.name)")
+    }
+
+    private func scheduleRestart(reason: String) {
         pendingRestart?.cancel()
         pendingRestart = Task { [weak self] in
             try? await Task.sleep(for: .seconds(1.5))
             guard !Task.isCancelled else { return }
-            await self?.restart(reason: "network \(kind.rawValue)")
+            await self?.restart(reason: reason)
         }
     }
 }

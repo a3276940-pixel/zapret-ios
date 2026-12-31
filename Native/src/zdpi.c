@@ -14,6 +14,7 @@
 #include <stdio.h>
 #include <string.h>
 #include <unistd.h>
+#include <net/if.h>
 #include <sys/socket.h>
 #include <netinet/in.h>
 #include <arpa/inet.h>
@@ -37,8 +38,31 @@ void clear_params(char *line, char **argv);
 volatile int zdpi_stop_requested = 0;
 static volatile unsigned int zdpi_bound_ifindex = 0;
 
+/* Never bind outbound engine sockets to a virtual/tunnel interface: that
+ * feeds the traffic back into the system VPN (e.g. sing-box) and loops. */
+static int zdpi_is_virtual_interface(const char *name)
+{
+    static const char *const prefixes[] = {
+        "lo", "utun", "ipsec", "tap", "tun", "ppp", "awdl", "llw", "anpi",
+        "bridge", "ap", "gif", "stf", "vlan", "iptap", "feth", "XHC", "wg",
+    };
+    size_t i;
+    for (i = 0; i < sizeof(prefixes) / sizeof(prefixes[0]); i++) {
+        if (strncmp(name, prefixes[i], strlen(prefixes[i])) == 0) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
 void zdpi_set_bound_interface(unsigned int ifindex)
 {
+    if (ifindex != 0) {
+        char name[IFNAMSIZ];
+        if (!if_indextoname(ifindex, name) || zdpi_is_virtual_interface(name)) {
+            return;
+        }
+    }
     zdpi_bound_ifindex = ifindex;
 }
 

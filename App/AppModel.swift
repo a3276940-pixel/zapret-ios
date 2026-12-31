@@ -26,20 +26,13 @@ final class AppModel {
     var listsMessage: String?
 
     @ObservationIgnored private var reloadTask: Task<Void, Never>?
-    @ObservationIgnored private let monitor = NWPathMonitor(prohibitedInterfaceTypes: [.other, .loopback])
+    @ObservationIgnored private let monitor = NWPathMonitor()
 
     init() {
         config = ConfigStore.load()
         ListStore.ensureInstalled()
         monitor.pathUpdateHandler = { [weak self] path in
-            let kind: NetworkKind
-            if path.usesInterfaceType(.wifi) || path.usesInterfaceType(.wiredEthernet) {
-                kind = .wifi
-            } else if path.usesInterfaceType(.cellular) {
-                kind = .cellular
-            } else {
-                kind = .other
-            }
+            let kind = NetworkPathSelector.select(from: path)?.kind ?? .other
             Task { @MainActor in self?.localNetwork = kind }
         }
         monitor.start(queue: DispatchQueue(label: "zapret.app.path"))

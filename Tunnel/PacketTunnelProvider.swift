@@ -289,11 +289,7 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
     }
 
     private static func kind(of path: Network.NWPath) -> NetworkKind {
-        if path.usesInterfaceType(.wifi) || path.usesInterfaceType(.wiredEthernet) { return .wifi }
-        if path.usesInterfaceType(.cellular) { return .cellular }
-        if path.availableInterfaces.contains(where: { $0.type == .cellular }) { return .cellular }
-        if path.availableInterfaces.contains(where: { $0.type == .wifi || $0.type == .wiredEthernet }) { return .wifi }
-        return .other
+        NetworkPathSelector.select(from: path)?.kind ?? .other
     }
 
     static func currentNetworkKind() -> NetworkKind {

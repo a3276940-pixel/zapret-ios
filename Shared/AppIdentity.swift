@@ -37,7 +37,7 @@ enum AppIdentity {
 }
 
 enum Links {
-    static let repoOwner = "absolute2007"
+    static let repoOwner = "a3276940-pixel"
     static let repoName = "zapret-ios"
     static var repo: URL { URL(string: "https://github.com/\(repoOwner)/\(repoName)")! }
     static var altSource: URL {
