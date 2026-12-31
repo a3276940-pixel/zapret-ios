@@ -23,6 +23,15 @@
       "screenshots": [],
       "versions": [
         {
+          "version": "1.1.3",
+          "buildVersion": "12",
+          "date": "2026-12-31T16:48:13Z",
+          "localizedDescription": "• Добавлены встроенные дополнения форка (Resources/lists/list-extra.txt): chess.com и chesscomfiles.com, домены Telegram web/desktop и пользовательские домены из списков Windows/Linux\n• Дополнения автоматически подмешиваются в общий hostlist движка и в remote rule-set sing-box, не стираются при обновлении списков Flowseal\n• В экране «Списки → Общий» показан блок встроенных дополнений\n• Обновлён rule-set sing-box (107 доменов) и README с настройкой iPad и ограничениями Telegram",
+          "downloadURL": "https://github.com/a3276940-pixel/zapret-ios/releases/download/v1.1.3/Zapret.ipa",
+          "size": 1008355,
+          "minOSVersion": "16.0"
+        },
+        {
           "version": "1.1.2",
           "buildVersion": "10",
           "date": "2026-12-31T16:26:48Z",
@@ -68,11 +77,11 @@
           "NSLocalNetworkUsageDescription": "Подбор стратегии запускает локальный прокси на 127.0.0.1."
         }
       },
-      "version": "1.1.2",
-      "versionDate": "2026-12-31T16:26:48Z",
-      "versionDescription": "• Исправлено подключение Zapret Lite при включённом sing-box: движок теперь привязывается к физическому интерфейсу (Wi-Fi или сотовая сеть), а не к utun\n• Добавлена защита от привязки к виртуальным и туннельным интерфейсам\n• Сборка больше не требует XcodeGen: готовый Zapret.xcodeproj добавлен в репозиторий\n• Обновлены ссылки на репозиторий и источник AltStore",
-      "downloadURL": "https://github.com/a3276940-pixel/zapret-ios/releases/download/v1.1.2/Zapret.ipa",
-      "size": 1005216
+      "version": "1.1.3",
+      "versionDate": "2026-12-31T16:48:13Z",
+      "versionDescription": "• Добавлены встроенные дополнения форка (Resources/lists/list-extra.txt): chess.com и chesscomfiles.com, домены Telegram web/desktop и пользовательские домены из списков Windows/Linux\n• Дополнения автоматически подмешиваются в общий hostlist движка и в remote rule-set sing-box, не стираются при обновлении списков Flowseal\n• В экране «Списки → Общий» показан блок встроенных дополнений\n• Обновлён rule-set sing-box (107 доменов) и README с настройкой iPad и ограничениями Telegram",
+      "downloadURL": "https://github.com/a3276940-pixel/zapret-ios/releases/download/v1.1.3/Zapret.ipa",
+      "size": 1008355
     },
     {
       "name": "Zapret Lite",
@@ -85,6 +94,15 @@
       "category": "utilities",
       "screenshots": [],
       "versions": [
+        {
+          "version": "1.1.3",
+          "buildVersion": "12",
+          "date": "2026-12-31T16:48:13Z",
+          "localizedDescription": "• Добавлены встроенные дополнения форка (Resources/lists/list-extra.txt): chess.com и chesscomfiles.com, домены Telegram web/desktop и пользовательские домены из списков Windows/Linux\n• Дополнения автоматически подмешиваются в общий hostlist движка и в remote rule-set sing-box, не стираются при обновлении списков Flowseal\n• В экране «Списки → Общий» показан блок встроенных дополнений\n• Обновлён rule-set sing-box (107 доменов) и README с настройкой iPad и ограничениями Telegram",
+          "downloadURL": "https://github.com/a3276940-pixel/zapret-ios/releases/download/v1.1.3/ZapretLite.ipa",
+          "size": 734065,
+          "minOSVersion": "16.0"
+        },
         {
           "version": "1.1.2",
           "buildVersion": "10",
@@ -119,14 +137,32 @@
           "NSLocalNetworkUsageDescription": "Zapret Lite запускает локальный прокси на 127.0.0.1 для sing-box."
         }
       },
-      "version": "1.1.2",
-      "versionDate": "2026-12-31T16:26:48Z",
-      "versionDescription": "• Исправлено подключение Zapret Lite при включённом sing-box: движок теперь привязывается к физическому интерфейсу (Wi-Fi или сотовая сеть), а не к utun\n• Добавлена защита от привязки к виртуальным и туннельным интерфейсам\n• Сборка больше не требует XcodeGen: готовый Zapret.xcodeproj добавлен в репозиторий\n• Обновлены ссылки на репозиторий и источник AltStore",
-      "downloadURL": "https://github.com/a3276940-pixel/zapret-ios/releases/download/v1.1.2/ZapretLite.ipa",
-      "size": 731173
+      "version": "1.1.3",
+      "versionDate": "2026-12-31T16:48:13Z",
+      "versionDescription": "• Добавлены встроенные дополнения форка (Resources/lists/list-extra.txt): chess.com и chesscomfiles.com, домены Telegram web/desktop и пользовательские домены из списков Windows/Linux\n• Дополнения автоматически подмешиваются в общий hostlist движка и в remote rule-set sing-box, не стираются при обновлении списков Flowseal\n• В экране «Списки → Общий» показан блок встроенных дополнений\n• Обновлён rule-set sing-box (107 доменов) и README с настройкой iPad и ограничениями Telegram",
+      "downloadURL": "https://github.com/a3276940-pixel/zapret-ios/releases/download/v1.1.3/ZapretLite.ipa",
+      "size": 734065
     }
   ],
   "news": [
+    {
+      "title": "Zapret Lite 1.1.3",
+      "identifier": "release-1.1.3-io.github.absolute2007.zapret.lite",
+      "caption": "• Добавлены встроенные дополнения форка (Resources/lists/list-extra.txt): chess.com и chesscomfiles.com, домены Telegram",
+      "date": "2026-12-31T16:48:13Z",
+      "tintColor": "#28DCAA",
+      "appID": "io.github.absolute2007.zapret.lite",
+      "notify": true
+    },
+    {
+      "title": "Zapret 1.1.3",
+      "identifier": "release-1.1.3-io.github.absolute2007.zapret",
+      "caption": "• Добавлены встроенные дополнения форка (Resources/lists/list-extra.txt): chess.com и chesscomfiles.com, домены Telegram",
+      "date": "2026-12-31T16:48:13Z",
+      "tintColor": "#28DCAA",
+      "appID": "io.github.absolute2007.zapret",
+      "notify": true
+    },
     {
       "title": "Zapret Lite 1.1.2",
       "identifier": "release-1.1.2-io.github.absolute2007.zapret.lite",
