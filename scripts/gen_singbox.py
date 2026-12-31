@@ -9,7 +9,7 @@ import urllib.request
 
 UPSTREAM = "https://raw.githubusercontent.com/Flowseal/zapret-discord-youtube/main/lists/"
 LISTS = ["list-general.txt", "list-google.txt"]
-OWNER, REPO = "absolute2007", "zapret-ios"
+OWNER, REPO = "a3276940-pixel", "zapret-ios"
 # Must match EngineArgs.proxyPorts in Shared/EngineArgs.swift.
 PORTS = [10920, 10921, 10922, 10923]
 RULESET_URL = f"https://raw.githubusercontent.com/{OWNER}/{REPO}/main/singbox/zapret-domains.json"

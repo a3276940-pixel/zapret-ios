@@ -82,7 +82,7 @@
         "tag": "zapret-domains",
         "type": "remote",
         "update_interval": "24h",
-        "url": "https://raw.githubusercontent.com/absolute2007/zapret-ios/main/singbox/zapret-domains.json"
+        "url": "https://raw.githubusercontent.com/a3276940-pixel/zapret-ios/main/singbox/zapret-domains.json"
       }
     ],
     "rules": [
