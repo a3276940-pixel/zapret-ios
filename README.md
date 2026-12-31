@@ -19,9 +19,9 @@
 
 1. Добавьте источник в AltStore:
    ```
-   https://raw.githubusercontent.com/absolute2007/zapret-ios/main/altstore/source.json
+   https://raw.githubusercontent.com/a3276940-pixel/zapret-ios/main/altstore/source.json
    ```
-   и установите **Zapret Lite** (бесплатный Apple ID) или **Zapret** (платный). IPA лежат и в [Releases](https://github.com/absolute2007/zapret-ios/releases).
+   и установите **Zapret Lite** (бесплатный Apple ID) или **Zapret** (платный). IPA лежат и в [Releases](https://github.com/a3276940-pixel/zapret-ios/releases).
 2. **Lite / режим прокси:** установите sing-box VT из App Store → в Zapret нажмите «Добавить в sing-box» → включите обход в Zapret → включите профиль Zapret в sing-box.
    **Полная версия:** нажмите кнопку питания и разрешите добавить VPN-профиль.
 3. Вкладка **«Подбор»** проверяет стратегии в текущей сети. Прогоните её отдельно на Wi-Fi и на мобильном интернете.
@@ -32,8 +32,8 @@
 Приложения ─► sing-box (VPN из App Store)
                  │ домены из списков zapret, UDP Discord     остальное ─► напрямую
                  ▼
-          Zapret: byedpi на 127.0.0.1:1080 (SOCKS5)
-                 │ сокеты привязаны к Wi-Fi/сотовой (IP_BOUND_IF), мимо VPN
+          Zapret: byedpi на 127.0.0.1:10920–10923 (SOCKS5)
+                 │ сокеты привязаны к физическому интерфейсу (IP_BOUND_IF), мимо VPN
                  ▼
              Интернет
 ```
@@ -106,7 +106,7 @@ UDP-фейки (QUIC, голос Discord, игры) работают **так ж
 Нужен macOS с Xcode 26+ и [XcodeGen](https://github.com/yonaskolb/XcodeGen).
 
 ```bash
-git clone --recursive https://github.com/absolute2007/zapret-ios
+git clone --recursive https://github.com/a3276940-pixel/zapret-ios
 cd zapret-ios
 ./Native/build.sh          # byedpi + hev-socks5-tunnel → Native/build/lib
 xcodegen generate
