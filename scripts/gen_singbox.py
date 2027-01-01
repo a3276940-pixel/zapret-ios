@@ -2,7 +2,11 @@
 """Generates singbox/zapret-domains.json (remote rule-set) from the upstream
 Flowseal lists plus this fork's additions and singbox/profile.json (remote
 profile that references it). Mirrors Shared/SingBoxProfile.swift and
-Shared/ListStore.swift."""
+Shared/ListStore.swift.
+
+The generated remote profile targets sing-box 1.14+ (it uses `http_clients`);
+the app's exported local profile with an inline rule-set stays compatible
+with sing-box 1.12+."""
 import json
 import os
 from pathlib import Path
@@ -95,6 +99,7 @@ def entries(text):
 def build_profile():
     return {
         "log": {"level": "warn"},
+        "http_clients": [{"tag": "http-direct", "detour": "direct"}],
         "dns": {
             "servers": [
                 {
@@ -107,7 +112,8 @@ def build_profile():
             ],
             "final": "dns-remote",
             "strategy": "ipv4_only",
-            "independent_cache": True,
+            # independent_cache is deprecated in sing-box 1.14 and removed in
+            # 1.16; omitting it avoids the deprecation warning.
         },
         "inbounds": [{
             "type": "tun",
@@ -132,9 +138,12 @@ def build_profile():
             "rules": [
                 {"action": "sniff"},
                 {"protocol": "dns", "action": "hijack-dns"},
-                {"ip_version": 6, "action": "reject", "method": "drop"},
-                {"protocol": "quic", "action": "reject", "method": "drop"},
-                {"network": "udp", "port": 443, "action": "reject", "method": "drop"},
+                # Default reject method (no `method: drop`): fast TCP RST /
+                # ICMP unreachable so clients fall back to TCP immediately
+                # instead of waiting for QUIC timeouts.
+                {"ip_version": 6, "action": "reject"},
+                {"protocol": "quic", "action": "reject"},
+                {"network": "udp", "port": 443, "action": "reject"},
                 {"ip_is_private": True, "outbound": "direct"},
                 {"rule_set": ["zapret-domains"], "outbound": "zapret"},
                 {"network": "udp", "port_range": ["50000:50100", "19294:19344"], "outbound": "zapret"},
@@ -144,11 +153,13 @@ def build_profile():
                 "tag": "zapret-domains",
                 "format": "source",
                 "url": RULESET_URL,
-                "download_detour": "direct",
+                # 1.14+ replacement for the deprecated download_detour field.
+                "http_client": "http-direct",
                 "update_interval": "24h",
             }],
             "final": "direct",
             "default_domain_resolver": "dns-local",
+            "default_http_client": "http-direct",
             "auto_detect_interface": True,
         },
     }

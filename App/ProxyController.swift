@@ -59,6 +59,7 @@ final class ProxyController {
         if let resolved {
             adoptUplink(resolved)
         }
+        Log.write("proxy: start: v\(AppIdentity.appVersion) (\(AppIdentity.buildNumber)), network=\(network.rawValue), iface=\(interfaceName ?? "—"), port=\(config.proxyPort), group=\(AppIdentity.appGroupID), shared=\(Paths.hasSharedContainer)")
         zdpi_ipv6_invalidate()
         Log.rotateIfNeeded(Paths.engineLog, limit: 1024 * 1024)
         zdpi_redirect_stderr(Paths.engineLog.path)
@@ -68,6 +69,7 @@ final class ProxyController {
             startedAt = Date()
             state = .running
         } catch {
+            Log.write("proxy: start failed: \(error.localizedDescription)")
             state = .failed(error.localizedDescription)
         }
     }
@@ -105,6 +107,7 @@ final class ProxyController {
             restarts += 1
             Log.write("proxy: engine restarted (\(reason))")
         } catch {
+            Log.write("proxy: engine restart failed (\(reason)): \(error.localizedDescription)")
             state = .failed(error.localizedDescription)
         }
     }
@@ -133,6 +136,9 @@ final class ProxyController {
             activeStrategyID = strategy.id
             engineUplink = uplinkSnapshot()
             Log.write("proxy: engine on 127.0.0.1:\(port), strategy=\(strategy.id), network=\(network.rawValue), iface=\(interfaceName ?? "—")")
+            if config.verboseLog {
+                Log.write("proxy: engine args: " + args.joined(separator: " "))
+            }
             return
         }
         throw PortsBusyError()

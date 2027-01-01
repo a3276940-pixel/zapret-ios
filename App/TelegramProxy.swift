@@ -4,10 +4,11 @@
 //
 // Telegram connects to 127.0.0.1:1443 as a local MTProto proxy and this bridge
 // relays the stream over WSS to Telegram's `kws*.web.telegram.org` endpoints
-// (with a direct TCP fallback for DCs without a WebSocket endpoint). Because
-// the WSS connections carry the TLS SNI of `*.web.telegram.org`, they match
-// Zapret's host lists / sing-box rule-set (`telegram.org`) and get the same
-// desync treatment as the rest of Telegram web traffic.
+// (with a direct TCP fallback for DCs without a WebSocket endpoint or when the
+// WSS connection fails). Because the WSS connections carry the TLS SNI of
+// `*.web.telegram.org`, they match Zapret's host lists / sing-box rule-set
+// (`telegram.org`) and get the same desync treatment as the rest of Telegram
+// web traffic.
 //
 // Portions adapted from:
 //   - Flowseal/tg-ws-proxy (MIT) — https://github.com/Flowseal/tg-ws-proxy
@@ -36,6 +37,7 @@
 // SOFTWARE.
 
 import CommonCrypto
+import Darwin
 import Foundation
 import Network
 import Observation
@@ -74,6 +76,132 @@ struct TGWsHandshakeError: LocalizedError {
             return "HTTP \(statusCode) → \(location)"
         }
         return "HTTP \(statusCode) \(statusLine)"
+    }
+}
+
+/// Human-readable error text for Telegram proxy diagnostics. `TGError` keeps
+/// its localized descriptions for the UI, but log lines should include an
+/// explicit English reason (timeout, connection closed, ...).
+private func tgDescribe(_ error: Error) -> String {
+    if let error = error as? TGError {
+        switch error {
+        case .closed: return "connection closed"
+        case .cancelled: return "cancelled"
+        case .timeout: return "timeout"
+        case .protocolError(let message): return message
+        }
+    }
+    if let error = error as? TGWsHandshakeError {
+        return error.localizedDescription
+    }
+    if let error = error as? NWError {
+        switch error {
+        case .posix(let code):
+            return "posix \(code.rawValue): \(String(cString: strerror(code.rawValue)))"
+        case .dns(let code):
+            return "dns error \(code)"
+        case .tls(let status):
+            return "tls error \(status)"
+        default:
+            return error.localizedDescription
+        }
+    }
+    return error.localizedDescription
+}
+
+/// True for errors that simply mean the local Telegram client closed or
+/// aborted its connection (or the proxy was stopped). These are expected and
+/// must not be reported as connection failures.
+private func tgIsNormalClientDisconnect(_ error: Error) -> Bool {
+    if error is CancellationError { return true }
+    if let error = error as? TGError {
+        switch error {
+        case .closed, .cancelled: return true
+        case .timeout, .protocolError(_): return false
+        }
+    }
+    if let nwError = error as? NWError {
+        switch nwError {
+        case .posix(let code):
+            switch code {
+            case .ECONNRESET, .ECONNABORTED, .EPIPE, .ECANCELED, .ENOTCONN:
+                return true
+            default:
+                return false
+            }
+        default:
+            return false
+        }
+    }
+    return false
+}
+
+/// True for a remote direct-TCP connection that was closed by us or ended
+/// cleanly. A TCP reset is deliberately not covered, so it is still logged.
+private func tgIsNormalRemoteClose(_ error: Error) -> Bool {
+    if error is CancellationError { return true }
+    if let error = error as? TGError {
+        switch error {
+        case .closed, .cancelled: return true
+        case .timeout, .protocolError(_): return false
+        }
+    }
+    if let nwError = error as? NWError {
+        switch nwError {
+        case .posix(let code):
+            switch code {
+            case .ECANCELED, .ECONNABORTED, .ENOTCONN:
+                return true
+            default:
+                return false
+            }
+        default:
+            return false
+        }
+    }
+    return false
+}
+
+/// Limits repetitive expected log lines (local port probes, idle handshakes)
+/// to `limit` emissions per `window` seconds per key and reports how many
+/// identical lines were dropped on the next emitted one.
+private final class TGLogThrottle: @unchecked Sendable {
+    private struct Bucket {
+        var windowStart: Date
+        var emitted: Int
+        var suppressed: Int
+    }
+
+    private let lock = NSLock()
+    private var buckets: [String: Bucket] = [:]
+    private let limit: Int
+    private let window: TimeInterval
+
+    init(limit: Int = 3, window: TimeInterval = 60) {
+        self.limit = limit
+        self.window = window
+    }
+
+    /// Returns whether the line may be written now, and how many identical
+    /// lines were suppressed since the previous written one.
+    func admit(_ key: String, now: Date = Date()) -> (admitted: Bool, suppressed: Int) {
+        lock.lock()
+        defer { lock.unlock() }
+        var bucket = buckets[key] ?? Bucket(windowStart: now, emitted: 0, suppressed: 0)
+        if now.timeIntervalSince(bucket.windowStart) >= window {
+            bucket.windowStart = now
+            bucket.emitted = 0
+        }
+        if bucket.emitted < limit {
+            bucket.emitted += 1
+            let suppressed = bucket.suppressed
+            bucket.suppressed = 0
+            buckets[key] = bucket
+            return (true, suppressed)
+        }
+        bucket.suppressed += 1
+        buckets[key] = bucket
+        return (false, 0)
     }
 }
 
@@ -411,6 +539,8 @@ struct TGHandshake {
         }
     }
 
+    /// WebSocket hostnames for this DC after applying `overrides` (for example
+    /// DC203 → DC2's kws2.web.telegram.org endpoint).
     func wsDomains(overrides: [Int: Int]) -> [String] {
         let effective = overrides[dcId] ?? dcId
         if isMedia {
@@ -536,7 +666,11 @@ final class TGMsgSplitter: @unchecked Sendable {
 
 actor TGRawWebSocket {
     private var connection: NWConnection?
-    private var isClosed = false
+    private(set) var isClosed = false
+    /// Set when the peer sends a WebSocket close frame, e.g.
+    /// `close code 1000` or `close code 1011: internal error`.
+    private(set) var closeCode: Int?
+    private(set) var closeDescription: String?
     private var receiveBuffer = Data()
 
     private static let opContinuation: UInt8 = 0x0
@@ -675,6 +809,11 @@ actor TGRawWebSocket {
             switch opcode {
             case Self.opClose:
                 isClosed = true
+                let closeBytes = [UInt8](payload)
+                if closeBytes.count >= 2 {
+                    closeCode = (Int(closeBytes[0]) << 8) | Int(closeBytes[1])
+                }
+                closeDescription = Self.describeCloseFrame(payload)
                 if let connection {
                     let closeFrame = buildFrame(opcode: Self.opClose,
                                                 data: Data(payload.prefix(2)), mask: true)
@@ -726,6 +865,14 @@ actor TGRawWebSocket {
     }
 
     // MARK: Framing
+
+    private static func describeCloseFrame(_ payload: Data) -> String {
+        let bytes = [UInt8](payload)
+        guard bytes.count >= 2 else { return "close frame without status code" }
+        let code = (Int(bytes[0]) << 8) | Int(bytes[1])
+        let reason = String(data: Data(bytes.dropFirst(2)), encoding: .utf8) ?? ""
+        return reason.isEmpty ? "close code \(code)" : "close code \(code): \(reason)"
+    }
 
     private func readExact(_ count: Int) async throws -> Data {
         while receiveBuffer.count < count {
@@ -820,6 +967,8 @@ actor TGRawWebSocket {
 // MARK: - Local MTProto server
 
 final class TGMTProtoServer: @unchecked Sendable {
+    // DCs that have a WebSocket endpoint (kwsN.web.telegram.org). Connect to
+    // the known IP so poisoned DNS cannot break us.
     private static let dcRedirects: [Int: String] = [
         2: "149.154.167.220",
         4: "149.154.167.220",
@@ -832,11 +981,14 @@ final class TGMTProtoServer: @unchecked Sendable {
         5: "149.154.171.5",
         203: "91.105.192.100",
     ]
+    // DC203 uses DC2's WebSocket endpoint; its own default IP is only used for
+    // the direct TCP fallback.
     private static let dcOverrides: [Int: Int] = [203: 2]
 
     private let secret: [UInt8]
     private let queue = DispatchQueue(label: "zapret.telegram.listener", qos: .userInitiated)
     private let lock = NSLock()
+    private let expectedLogs = TGLogThrottle(limit: 3, window: 60)
     private var listener: NWListener?
     private var connections: [ObjectIdentifier: NWConnection] = [:]
     private var stopped = false
@@ -939,6 +1091,20 @@ final class TGMTProtoServer: @unchecked Sendable {
         lock.unlock()
     }
 
+    /// Writes a log line for an expected condition, throttling repetitions so
+    /// client probes and idle connections do not flood the log. Real failures
+    /// use `Log.write` directly. Suppressed repetitions are reported on the
+    /// next emitted line.
+    private func logExpected(_ key: String, _ message: String) {
+        let verdict = expectedLogs.admit(key)
+        guard verdict.admitted else { return }
+        if verdict.suppressed > 0 {
+            Log.write("\(message) [\(verdict.suppressed) similar suppressed]")
+        } else {
+            Log.write(message)
+        }
+    }
+
     // MARK: Connection pipeline
 
     private func handle(_ connection: NWConnection) async {
@@ -946,83 +1112,154 @@ final class TGMTProtoServer: @unchecked Sendable {
             unregister(connection)
             connection.cancel()
         }
+
         do {
             try await TGIO.open(connection, timeout: 10)
-            let handshakeData = try await TGIO.receiveExact(connection, count: TGHandshake.handshakeLen, timeout: 10)
-            let handshakeBytes = [UInt8](handshakeData)
-            guard let handshake = TGHandshake.parse(handshakeBytes, secret: secret) else {
-                Log.write("telegram: bad handshake (wrong secret or protocol)")
-                _ = try? await TGIO.receiveSome(connection, maxLength: 4096, timeout: 1)
-                return
+        } catch {
+            if let tg = error as? TGError, case .timeout = tg {
+                logExpected("local-open-timeout",
+                            "telegram: local connection not ready after 10s (idle connection ignored)")
+            } else if !tgIsNormalClientDisconnect(error) {
+                Log.write("telegram: local connection open failed: \(tgDescribe(error))")
             }
+            return
+        }
 
-            let dc = handshake.dcId
-            let mediaTag = handshake.isMedia ? " media" : ""
-            let relayInit = TGHandshake.makeRelayInit(tag: handshake.tag, dcIdx: handshake.dcIdx)
-            let context = TGCryptoContext(clientDecPrekeyIV: handshake.clientDecPrekeyIV,
-                                          secret: secret, relayInit: relayInit)
+        let handshakeData: Data
+        do {
+            handshakeData = try await TGIO.receiveExact(connection, count: TGHandshake.handshakeLen, timeout: 10)
+        } catch {
+            if let tg = error as? TGError {
+                switch tg {
+                case .closed, .cancelled:
+                    break
+                case .timeout:
+                    logExpected("handshake-timeout",
+                                "telegram: local connection idle before MTProto handshake (10s timeout)")
+                case .protocolError(_):
+                    Log.write("telegram: handshake read failed: \(tgDescribe(error))")
+                }
+            } else if !tgIsNormalClientDisconnect(error) {
+                Log.write("telegram: handshake read failed: \(tgDescribe(error))")
+            }
+            return
+        }
 
-            Log.write("telegram: DC\(dc)\(mediaTag) handshake ok")
+        let handshakeBytes = [UInt8](handshakeData)
+        guard let handshake = TGHandshake.parse(handshakeBytes, secret: secret) else {
+            // Telegram and local port scanners open connections that are not
+            // MTProto clients; this is expected and rate-limited.
+            logExpected("bad-handshake",
+                        "telegram: ignored non-MTProto client (bad handshake: wrong secret or not Telegram)")
+            _ = try? await TGIO.receiveSome(connection, maxLength: 4096, timeout: 1)
+            return
+        }
 
-            var webSocket: TGRawWebSocket?
-            if let targetIP = Self.dcRedirects[dc], !handshake.isTestDC {
-                for domain in handshake.wsDomains(overrides: Self.dcOverrides) {
-                    do {
-                        webSocket = try await TGRawWebSocket.connect(ip: targetIP, domain: domain, timeout: 10)
-                        Log.write("telegram: DC\(dc)\(mediaTag) → wss://\(domain)/apiws")
-                        break
-                    } catch {
-                        Log.write("telegram: DC\(dc) WS \(domain) failed: \(error.localizedDescription)")
-                    }
+        let dc = handshake.dcId
+        let mediaTag = handshake.isMedia ? " media" : ""
+        let label = "DC\(dc)\(mediaTag)"
+        let relayInit = TGHandshake.makeRelayInit(tag: handshake.tag, dcIdx: handshake.dcIdx)
+        let context = TGCryptoContext(clientDecPrekeyIV: handshake.clientDecPrekeyIV,
+                                      secret: secret, relayInit: relayInit)
+
+        Log.write("telegram: \(label) handshake ok")
+
+        // Resolve the WSS DC through dcOverrides (DC203 is served by DC2's
+        // kws2.web.telegram.org endpoint). Test DCs never use production
+        // redirect IPs.
+        let wsIP: String?
+        if handshake.isTestDC {
+            wsIP = nil
+        } else {
+            let wsDC = Self.dcOverrides[dc] ?? dc
+            wsIP = Self.dcRedirects[wsDC]
+        }
+        let wssAttempted = wsIP != nil
+
+        var webSocket: TGRawWebSocket?
+        if let wsIP {
+            for domain in handshake.wsDomains(overrides: Self.dcOverrides) {
+                do {
+                    webSocket = try await TGRawWebSocket.connect(ip: wsIP, domain: domain, timeout: 10)
+                    Log.write("telegram: \(label) → wss://\(domain)/apiws (\(wsIP))")
+                    break
+                } catch {
+                    Log.write("telegram: \(label) WSS \(domain) failed: \(tgDescribe(error))")
                 }
             }
+        }
 
-            if let webSocket {
-                let splitter = TGMsgSplitter(relayInit: relayInit, tag: handshake.tag)
+        if let webSocket {
+            let splitter = TGMsgSplitter(relayInit: relayInit, tag: handshake.tag)
+            do {
                 try await webSocket.send(Data(relayInit))
                 await bridgeWebSocket(connection: connection, webSocket: webSocket,
-                                      context: context, splitter: splitter)
+                                      context: context, splitter: splitter, label: label)
                 return
+            } catch {
+                await webSocket.close()
+                Log.write("telegram: \(label) WSS initial send failed: \(tgDescribe(error))")
+                // Fall through to the direct TCP fallback below.
             }
+        }
 
-            if let fallbackIP = Self.dcDefaultIPs[dc] ?? Self.dcRedirects[dc] {
-                Log.write("telegram: DC\(dc)\(mediaTag) WS unavailable → TCP \(fallbackIP):443")
-                await bridgeTCP(connection: connection, destination: fallbackIP, port: 443,
-                                relayInit: relayInit, context: context)
+        if let fallbackIP = Self.dcDefaultIPs[dc] ?? Self.dcRedirects[dc] {
+            if wssAttempted {
+                Log.write("telegram: \(label) WSS failed; falling back to direct TCP \(fallbackIP):443")
             } else {
-                Log.write("telegram: DC\(dc)\(mediaTag) no fallback available")
+                Log.write("telegram: \(label) has no WSS endpoint; using direct TCP \(fallbackIP):443")
             }
-        } catch is CancellationError {
-            // stopped
-        } catch let error as TGError {
-            if case .cancelled = error { return }
-            Log.write("telegram: connection error: \(error.localizedDescription)")
-        } catch {
-            Log.write("telegram: connection error: \(error.localizedDescription)")
+            await bridgeTCP(connection: connection, destination: fallbackIP, port: 443,
+                            relayInit: relayInit, context: context, label: label)
+        } else if handshake.isTestDC {
+            Log.write("telegram: \(label) test DC is not routed by the proxy")
+        } else {
+            Log.write("telegram: \(label) no WSS or TCP route configured")
         }
     }
 
     private func bridgeWebSocket(connection: NWConnection, webSocket: TGRawWebSocket,
-                                 context: TGCryptoContext, splitter: TGMsgSplitter) async {
+                                 context: TGCryptoContext, splitter: TGMsgSplitter,
+                                 label: String) async {
         await withTaskGroup(of: Void.self) { group in
             // Client → Telegram
             group.addTask {
-                do {
-                    while true {
-                        let chunk = try await TGIO.receiveSome(connection, maxLength: 65_536, timeout: 0)
-                        if chunk.isEmpty { break }
-                        let plain = context.clientDec.process(chunk)
-                        let encrypted = context.tgEnc.process(plain)
-                        let parts = splitter.split(encrypted)
-                        if parts.isEmpty { continue }
+                while true {
+                    let chunk: Data
+                    do {
+                        chunk = try await TGIO.receiveSome(connection, maxLength: 65_536, timeout: 0)
+                    } catch {
+                        if !tgIsNormalClientDisconnect(error) {
+                            Log.write("telegram: \(label) local client read failed: \(tgDescribe(error))")
+                        }
+                        break
+                    }
+                    if chunk.isEmpty { break }
+                    let plain = context.clientDec.process(chunk)
+                    let encrypted = context.tgEnc.process(plain)
+                    let parts = splitter.split(encrypted)
+                    if parts.isEmpty { continue }
+                    do {
                         if parts.count > 1 {
                             try await webSocket.sendBatch(parts)
                         } else if let part = parts.first {
                             try await webSocket.send(part)
                         }
+                    } catch {
+                        // `.closed` means the WSS side is already closed; the
+                        // receive task reports the server close code if any.
+                        if let tg = error as? TGError {
+                            switch tg {
+                            case .closed, .cancelled:
+                                break
+                            case .timeout, .protocolError(_):
+                                Log.write("telegram: \(label) WSS send failed: \(tgDescribe(error))")
+                            }
+                        } else {
+                            Log.write("telegram: \(label) WSS send failed: \(tgDescribe(error))")
+                        }
+                        break
                     }
-                } catch {
-                    // client closed or error
                 }
                 await webSocket.close()
             }
@@ -1033,10 +1270,35 @@ final class TGMTProtoServer: @unchecked Sendable {
                     while let data = try await webSocket.recv() {
                         let plain = context.tgDec.process(data)
                         let encrypted = context.clientEnc.process(plain)
-                        try await TGIO.send(connection, data: encrypted)
+                        do {
+                            try await TGIO.send(connection, data: encrypted)
+                        } catch {
+                            if !tgIsNormalClientDisconnect(error) {
+                                Log.write("telegram: \(label) local client write failed: \(tgDescribe(error))")
+                            }
+                            break
+                        }
+                    }
+                    if let close = await webSocket.closeDescription {
+                        let code = await webSocket.closeCode
+                        if code == 1000 || code == 1001 || code == 1005 {
+                            self.logExpected("wss-normal-close",
+                                             "telegram: \(label) WSS closed by server (\(close))")
+                        } else {
+                            Log.write("telegram: \(label) WSS closed by server (\(close))")
+                        }
                     }
                 } catch {
-                    // websocket closed or error
+                    // A local close or a send failure on the other side closes
+                    // the socket intentionally; only report remote failures.
+                    let closed = await webSocket.isClosed
+                    if !closed {
+                        if let tg = error as? TGError, case .closed = tg {
+                            Log.write("telegram: \(label) WSS connection closed without close frame")
+                        } else {
+                            Log.write("telegram: \(label) WSS receive failed: \(tgDescribe(error))")
+                        }
+                    }
                 }
                 connection.cancel()
             }
@@ -1047,7 +1309,7 @@ final class TGMTProtoServer: @unchecked Sendable {
     }
 
     private func bridgeTCP(connection: NWConnection, destination: String, port: UInt16,
-                           relayInit: [UInt8], context: TGCryptoContext) async {
+                           relayInit: [UInt8], context: TGCryptoContext, label: String) async {
         let tcpOptions = NWProtocolTCP.Options()
         tcpOptions.noDelay = true
         tcpOptions.connectionTimeout = 10
@@ -1058,37 +1320,74 @@ final class TGMTProtoServer: @unchecked Sendable {
 
         do {
             try await TGIO.open(remote, timeout: 10)
+        } catch {
+            remote.cancel()
+            Log.write("telegram: \(label) TCP fallback connect to \(destination):\(port) failed: \(tgDescribe(error))")
+            return
+        }
+        do {
             try await TGIO.send(remote, data: Data(relayInit))
         } catch {
             remote.cancel()
-            Log.write("telegram: TCP fallback to \(destination):\(port) failed: \(error.localizedDescription)")
+            Log.write("telegram: \(label) TCP fallback init to \(destination):\(port) failed: \(tgDescribe(error))")
             return
         }
 
         await withTaskGroup(of: Void.self) { group in
+            // Client → Telegram DC
             group.addTask {
-                do {
-                    while true {
-                        let chunk = try await TGIO.receiveSome(connection, maxLength: 65_536, timeout: 0)
-                        if chunk.isEmpty { break }
-                        let plain = context.clientDec.process(chunk)
-                        let encrypted = context.tgEnc.process(plain)
-                        try await TGIO.send(remote, data: encrypted)
+                while true {
+                    let chunk: Data
+                    do {
+                        chunk = try await TGIO.receiveSome(connection, maxLength: 65_536, timeout: 0)
+                    } catch {
+                        if !tgIsNormalClientDisconnect(error) {
+                            Log.write("telegram: \(label) local client read failed: \(tgDescribe(error))")
+                        }
+                        break
                     }
-                } catch {}
+                    if chunk.isEmpty { break }
+                    let plain = context.clientDec.process(chunk)
+                    let encrypted = context.tgEnc.process(plain)
+                    do {
+                        try await TGIO.send(remote, data: encrypted)
+                    } catch {
+                        // Use the remote-close classifier here: a reset from
+                        // the Telegram DC must still be reported even if the
+                        // peer task later observes the cancellation we cause.
+                        if !tgIsNormalRemoteClose(error) {
+                            Log.write("telegram: \(label) TCP fallback send to \(destination):\(port) failed: \(tgDescribe(error))")
+                        }
+                        break
+                    }
+                }
                 remote.cancel()
             }
 
+            // Telegram DC → Client
             group.addTask {
-                do {
-                    while true {
-                        let chunk = try await TGIO.receiveSome(remote, maxLength: 65_536, timeout: 0)
-                        if chunk.isEmpty { break }
-                        let plain = context.tgDec.process(chunk)
-                        let encrypted = context.clientEnc.process(plain)
-                        try await TGIO.send(connection, data: encrypted)
+                while true {
+                    let chunk: Data
+                    do {
+                        chunk = try await TGIO.receiveSome(remote, maxLength: 65_536, timeout: 0)
+                    } catch {
+                        if !tgIsNormalRemoteClose(error) {
+                            Log.write("telegram: \(label) TCP fallback receive from \(destination):\(port) failed: \(tgDescribe(error))")
+                        }
+                        break
                     }
-                } catch {}
+                    if chunk.isEmpty { break }
+                    let plain = context.tgDec.process(chunk)
+                    let encrypted = context.clientEnc.process(plain)
+                    do {
+                        try await TGIO.send(connection, data: encrypted)
+                    } catch {
+                        if !tgIsNormalClientDisconnect(error) {
+                            Log.write("telegram: \(label) local client write failed: \(tgDescribe(error))")
+                        }
+                        break
+                    }
+                }
                 connection.cancel()
             }
 

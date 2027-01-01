@@ -17,7 +17,14 @@ struct Strategy: Identifiable, Hashable {
     let summary: String
     /// Desync args for list-general (+ user list).
     let general: [String]
-    /// Desync args for list-google (YouTube).
+    /// Desync args for list-google (YouTube). Defaults to `general`.
+    ///
+    /// A separate recipe is only safe on iOS when it avoids a TTL=1 disorder
+    /// segment over the SNI: `Vendor/byedpi/desync.c` sends that segment with
+    /// TTL=1 and relies on TCP retransmission, so a host split can stall or
+    /// lose every YouTube TLS handshake. Any future per-google override must
+    /// be non-lossy and must be measurable by `StrategyTester` (which tests a
+    /// single recipe for all probes).
     let google: [String]
 
     init(_ id: String, _ name: String, origin: String, summary: String, general: String, google: String? = nil) {
@@ -39,6 +46,10 @@ enum StrategyCatalog {
     static let defaultCellular = "mobile"
     static let customID = "custom"
 
+    /// hostfakesplit analogue used by `alt9` only. On iOS the `--disorder`
+    /// part is sent with TTL=1 and waits for TCP retransmission, so using
+    /// this as a per-YouTube override loses the hostname segment on every
+    /// connection; the catalog deliberately has no separate google recipes.
     private static let hostSplit = "--split 0+s --disorder 0+se"
 
     static let all: [Strategy] = [
@@ -48,8 +59,8 @@ enum StrategyCatalog {
                  general: "--split 1 --disorder 1+s --tlsrec 1+s"),
         Strategy("mobile", "Mobile (iOS)",
                  origin: "Только для iOS · подобрана под мобильные DPI",
-                 summary: "Split + disorder после SNI + TLS-запись + смена регистра Host. Хорошо переживает CGNAT операторов.",
-                 general: "--split 1 --disorder 3+s --tlsrec 1+s --mod-http h,d"),
+                 summary: "Split + disorder после SNI + TLS-запись. Хорошо переживает CGNAT операторов.",
+                 general: "--split 1 --disorder 3+s --tlsrec 1+s"),
         Strategy("alt", "ALT",
                  origin: "general (ALT).bat · fake,fakedsplit (ts)",
                  summary: "Disorder первого байта + TLS-запись в SNI.",
@@ -96,16 +107,16 @@ enum StrategyCatalog {
                  general: "--split 1 --oob 1+s --tlsrec 1+s"),
         Strategy("alt12", "ALT12",
                  origin: "general (ALT12).bat · hostfakesplit / fake,multisplit",
-                 summary: "YouTube: вырезание хоста; остальные: OOB в SNI + TLS-запись.",
-                 general: "--oob 1+s --tlsrec 3+s", google: hostSplit),
+                 summary: "OOB в SNI + TLS-запись.",
+                 general: "--oob 1+s --tlsrec 3+s"),
         Strategy("alt13", "ALT13",
                  origin: "general (ALT13).bat · fake,hostfakesplit",
-                 summary: "YouTube: вырезание хоста; остальные: disoob в SNI + TLS-запись.",
-                 general: "--disoob 1+s --tlsrec 1+s", google: hostSplit),
+                 summary: "Disoob в SNI + TLS-запись.",
+                 general: "--disoob 1+s --tlsrec 1+s"),
         Strategy("exp", "EXP",
                  origin: "general (EXP).bat · fake,multisplit seqovl=480",
                  summary: "Disorder + разрез в середине SNI + TLS-запись.",
-                 general: "--disorder 1 --split 1+sm --tlsrec 1+s", google: hostSplit),
+                 general: "--disorder 1 --split 1+sm --tlsrec 1+s"),
         Strategy("fta", "FAKE TLS AUTO",
                  origin: "general (FAKE TLS AUTO).bat · fake,multidisorder 1,midsld",
                  summary: "Multidisorder: 1-й байт и середина SNI + TLS-запись.",
@@ -124,8 +135,8 @@ enum StrategyCatalog {
                  general: "--oob 1 --tlsrec 1+sm"),
         Strategy("sf", "SIMPLE FAKE",
                  origin: "general (SIMPLE FAKE).bat · fake (ts)",
-                 summary: "Только разбиение TLS-записи (YouTube — вырезание хоста).",
-                 general: "--tlsrec 1+s", google: hostSplit),
+                 summary: "Только разбиение TLS-записи.",
+                 general: "--tlsrec 1+s"),
         Strategy("sf_alt", "SIMPLE FAKE ALT",
                  origin: "general (SIMPLE FAKE ALT).bat · fake (badseq)",
                  summary: "Один OOB-байт внутри SNI.",

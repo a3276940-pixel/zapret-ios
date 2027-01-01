@@ -1,7 +1,6 @@
 {
   "dns": {
     "final": "dns-remote",
-    "independent_cache": true,
     "servers": [
       {
         "path": "/dns-query",
@@ -16,6 +15,12 @@
     ],
     "strategy": "ipv4_only"
   },
+  "http_clients": [
+    {
+      "detour": "direct",
+      "tag": "http-direct"
+    }
+  ],
   "inbounds": [
     {
       "address": [
@@ -48,11 +53,12 @@
   "route": {
     "auto_detect_interface": true,
     "default_domain_resolver": "dns-local",
+    "default_http_client": "http-direct",
     "final": "direct",
     "rule_set": [
       {
-        "download_detour": "direct",
         "format": "source",
+        "http_client": "http-direct",
         "tag": "zapret-domains",
         "type": "remote",
         "update_interval": "24h",
@@ -69,17 +75,14 @@
       },
       {
         "action": "reject",
-        "ip_version": 6,
-        "method": "drop"
+        "ip_version": 6
       },
       {
         "action": "reject",
-        "method": "drop",
         "protocol": "quic"
       },
       {
         "action": "reject",
-        "method": "drop",
         "network": "udp",
         "port": 443
       },

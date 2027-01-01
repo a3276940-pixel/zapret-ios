@@ -178,6 +178,18 @@ private struct TesterMediaFormat {
     let itag: Int?
 }
 
+/// One strategy-tester run target: the production `general` and `google`
+/// recipes are carried separately so the log shows both even if a future
+/// catalog entry diverges, while `mirrorProductionExtras` records whether the
+/// engine command should include the hostlist extras (`--mod-http h,d`).
+private struct TesterCandidate: Sendable {
+    let id: String
+    let name: String
+    let general: [String]
+    let google: [String]
+    let mirrorProductionExtras: Bool
+}
+
 // MARK: - Shared networking helpers
 
 private enum TesterNetworking {
@@ -1456,6 +1468,12 @@ private enum YouTubeMediaResolver {
 /// YouTube, Google and Discord pass. Its failure only lowers the reliability
 /// factor slightly. Eligibility requires all three core Stage A targets plus a
 /// passing Stage B (zero >2 s stalls, post-512 KiB throughput >= 1.5 Mbps).
+///
+/// Tested args mirror production's primary hostlist group: the strategy's
+/// `general`/`google` recipe plus `--mod-http h,d`. Production auto-fallback
+/// groups and `--tls-timeout` are not mirrored (see `EngineArgs.tester`). Each
+/// candidate logs its exact general/google args, engine command line, stage
+/// results, final composite/eligible and a focused FAIL line.
 @Observable
 @MainActor
 final class StrategyTester {
@@ -1612,17 +1630,24 @@ final class StrategyTester {
 
     func start(mode: Mode, config: AppConfig) {
         guard !running else { return }
-        var candidates: [(id: String, name: String, args: [String])] = [
-            (id: Self.baselineID, name: "Без обхода", args: []),
+        var candidates: [TesterCandidate] = [
+            TesterCandidate(id: Self.baselineID, name: "Без обхода",
+                            general: [], google: [], mirrorProductionExtras: false),
         ]
         let pool = mode == .quick
             ? StrategyCatalog.all.filter { Self.quickSet.contains($0.id) }
             : StrategyCatalog.all
-        candidates += pool.map { (id: $0.id, name: $0.name, args: $0.general) }
-        if !config.customArgs.trimmingCharacters(in: .whitespaces).isEmpty {
-            candidates.append((id: StrategyCatalog.customID,
-                               name: "Свои параметры",
-                               args: Strategy.split(config.customArgs)))
+        candidates += pool.map {
+            TesterCandidate(id: $0.id, name: $0.name,
+                            general: $0.general, google: $0.google,
+                            mirrorProductionExtras: true)
+        }
+        let custom = Strategy.split(config.customArgs)
+        if !custom.isEmpty {
+            candidates.append(TesterCandidate(id: StrategyCatalog.customID,
+                                              name: "Свои параметры",
+                                              general: custom, google: custom,
+                                              mirrorProductionExtras: true))
         }
 
         running = true
@@ -1633,8 +1658,14 @@ final class StrategyTester {
         cachedMedia = nil
         directFallbackAttempted = false
         current = "Подготовка…"
-        Log.clear(Paths.testerLog)
+        // Preserve the previous run for diagnostics: rotate when the file
+        // exceeds 1 MiB (otherwise append a run header to the existing log),
+        // then reopen stderr on the current path via freopen. Never clear the
+        // log in place before a run.
+        Log.rotateIfNeeded(Paths.testerLog, limit: 1024 * 1024)
         zdpi_redirect_stderr(Paths.testerLog.path)
+        Log.write("===== tester run start: mode=\(mode.rawValue) candidates=\(candidates.count) autoFallback=\(config.autoFallback) (production fallbacks/tls-timeout not tested) extras=\(EngineArgs.listStrategyExtras.joined(separator: " ")) tlsTimeout=\(EngineArgs.autoFallbackTLSTimeout)",
+                  to: Paths.testerLog)
 
         task = Task { [weak self] in
             guard let self else { return }
@@ -1670,6 +1701,9 @@ final class StrategyTester {
             }
             self.current = nil
             await self.stopEngine()
+            let eligibleCount = self.results.filter { $0.id != Self.baselineID && $0.eligible }.count
+            Log.write("===== tester run end: results=\(self.results.count) eligible=\(eligibleCount)",
+                      to: Paths.testerLog)
             self.running = false
             self.onFinish?()
             self.onFinish = nil
@@ -1685,17 +1719,37 @@ final class StrategyTester {
         await Task.detached { engine.stop() }.value
     }
 
-    private func run(candidate: (id: String, name: String, args: [String])) async -> Result {
+    private func run(candidate: TesterCandidate) async -> Result {
         let engine = self.engine
-        Log.write("=== \(candidate.name): \(candidate.args.joined(separator: " "))", to: Paths.testerLog)
+        let generalText = candidate.general.isEmpty
+            ? "(none)"
+            : candidate.general.joined(separator: " ")
+        let googleText = candidate.google == candidate.general
+            ? (candidate.general.isEmpty ? "(none)" : "(= general)")
+            : (candidate.google.isEmpty ? "(none)" : candidate.google.joined(separator: " "))
+        Log.write("=== \(candidate.name) [\(candidate.id)]: general=\(generalText) google=\(googleText)",
+                  to: Paths.testerLog)
+        if candidate.google != candidate.general {
+            Log.write("  WARNING: separate google recipe differs from general; the single-engine tester tests general only",
+                      to: Paths.testerLog)
+        }
+        let extrasText = candidate.mirrorProductionExtras
+            ? EngineArgs.listStrategyExtras.joined(separator: " ")
+            : "none (baseline)"
+        Log.write("  production extras: \(extrasText)", to: Paths.testerLog)
         var listening: Int?
+        var launchedArgs: [String]?
+        var attemptedArgs: [String]?
         var lastError: Error = EngineRunner.EngineError.exited(-5)
         for port in EngineArgs.testerPorts {
             if Task.isCancelled { break }
-            let args = EngineArgs.tester(desync: candidate.args, port: port)
+            let args = EngineArgs.tester(desync: candidate.general, port: port,
+                                         productionExtras: candidate.mirrorProductionExtras)
+            attemptedArgs = args
             do {
                 try await Task.detached { try engine.start(args: args) }.value
                 listening = port
+                launchedArgs = args
                 break
             } catch EngineRunner.EngineError.exited(-5) {
                 continue
@@ -1706,6 +1760,8 @@ final class StrategyTester {
         }
         guard let port = listening else {
             let detail = Task.isCancelled ? "отменено" : lastError.localizedDescription
+            Log.write("  engine start FAILED: \(detail); last args: \(attemptedArgs?.joined(separator: " ") ?? "-")",
+                      to: Paths.testerLog)
             let failedA = Self.stageATargets.map {
                 StageAResult(id: $0.id, name: $0.name, ok: false, status: 0,
                              tlsVersion: nil, millis: 0, error: detail, isCore: $0.isCore)
@@ -1713,6 +1769,10 @@ final class StrategyTester {
             return makeResult(id: candidate.id, name: candidate.name, stageA: failedA,
                               stageB: .failed(detail), stageC: .skipped("движок не запущен"),
                               engineFailure: detail)
+        }
+        if let launchedArgs {
+            Log.write("  engine args: \(launchedArgs.joined(separator: " "))",
+                      to: Paths.testerLog)
         }
 
         let probeTargets = Self.stageATargets.map { TesterStageAProbeTarget(id: $0.id, url: $0.url) }
@@ -1974,6 +2034,31 @@ final class StrategyTester {
         let throughputText = String(format: "%.2f", throughput)
         let penaltyText = String(format: "%.2f", penalty)
         Log.write("  SCORE: composite=\(scoreText) throughput=\(throughputText) reliability=\(reliabilityText) eligible=\(eligible) penalties=\(penaltyText)", to: Paths.testerLog)
+        let stageAOK = stageA.filter(\.ok).count
+        let gatedCoreOK = gatedCore.filter(\.ok).count
+        let stageCState = stageC.ran ? (stageC.ok ? "ok" : "fail") : "skip"
+        var failureReasons: [String] = []
+        if let engine = engineFailure {
+            failureReasons.append("engine: \(engine)")
+        } else {
+            for item in gatedCore where !item.ok {
+                failureReasons.append("A.\(item.id): \(item.error ?? "ошибка")")
+            }
+            if !stageB.ok {
+                failureReasons.append("B: \(stageB.failure ?? "не пройден")")
+            }
+            if stageC.ran, !stageC.ok {
+                failureReasons.append("C: \(stageC.failure ?? "не пройден")")
+            } else if !stageC.ran, let skip = stageC.failure, !skip.isEmpty {
+                failureReasons.append("C: пропущен (\(skip))")
+            }
+        }
+        Log.write("  RESULT: \(id) \"\(name)\" \(eligible ? "ELIGIBLE" : "NOT_ELIGIBLE") composite=\(scoreText) A=\(stageAOK)/\(stageA.count) core=\(gatedCoreOK)/\(gatedCore.count) B=\(stageB.ok ? "ok" : "fail") C=\(stageCState)",
+                  to: Paths.testerLog)
+        if !eligible {
+            let detail = failureReasons.isEmpty ? "причина не записана" : failureReasons.joined(separator: " | ")
+            Log.write("  FAIL: \(id) \"\(name)\": \(detail)", to: Paths.testerLog)
+        }
         return Result(
             id: id,
             name: name,
