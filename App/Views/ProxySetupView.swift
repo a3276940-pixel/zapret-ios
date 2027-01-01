@@ -36,14 +36,14 @@ struct ProxySetupView: View {
                     Label("Добавить профиль в sing-box", systemImage: "plus.circle.fill")
                 }
                 Button {
-                    exportURL = SingBoxProfile.exportFile(config: model.config)
+                    exportURL = SingBoxProfile.exportFile(config: model.config, activePort: model.proxy.activePort ?? model.config.proxyPort)
                 } label: {
                     Label("Экспортировать с моими списками", systemImage: "square.and.arrow.up")
                 }
             } header: {
                 Text("2. Профиль")
             } footer: {
-                Text("Профиль по ссылке обновляется сам: списки доменов подтягиваются из репозитория раз в сутки. Экспорт файлом включает ваши собственные домены, но не обновляется автоматически. Если профиль импортирован в версии 1.1.0, обновите его в sing-box: там был порт 1080.")
+                Text("Профиль по ссылке обновляется сам: списки доменов подтягиваются из репозитория раз в сутки, он использует порт 10920. Экспорт файлом включает ваши собственные домены и текущий порт Zapret, но не обновляется автоматически. Если профиль импортирован в версии 1.1.0, обновите его в sing-box: там был порт 1080.")
             }
 
             Section {

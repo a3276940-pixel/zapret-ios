@@ -70,7 +70,9 @@ final class AppModel {
     }
 
     func toggle() async {
-        if isOn || isTransitioning {
+        // Ignore rapid double-taps while the start/stop transition is in flight.
+        guard !isTransitioning else { return }
+        if isOn {
             await turnOff()
         } else {
             await turnOn()

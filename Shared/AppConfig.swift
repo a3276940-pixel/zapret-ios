@@ -134,14 +134,16 @@ struct AppConfig: Codable, Equatable {
     /// Automatically try fallback recipes when a connection looks blocked
     /// (reset / timeout / broken TLS handshake). Very useful on mobile carriers.
     var autoFallback: Bool = true
-    var quicMode: QuicMode = .fake
+    /// Block QUIC by default so apps fall back to TCP, where desync is strongest.
+    var quicMode: QuicMode = .block
     var discordVoice: Bool = true
     var gameFilter: Bool = false
     var ipsetMode: IpsetMode = .off
     /// TTL for UDP fake packets. 64 ≈ zapret default (fake is sent without fooling).
     var udpFakeTTL: Int = 64
     var udpFakeRepeats: Int = 6
-    var dns: DNSPreset = .cloudflareDoH
+    /// Quad9 DoH by default for the tunnel and exported sing-box profiles.
+    var dns: DNSPreset = .quad9DoH
     var ipv6: Bool = true
     var onDemand: Bool = false
     var listsAutoUpdate: Bool = true

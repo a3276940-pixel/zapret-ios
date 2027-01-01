@@ -66,6 +66,16 @@ patch_check proxy.c "zdpi_prepare_socket(sfd, dst->sa.sa_family);"
 
 cp "$ROOT/Native/src/zdpi.c" "$ROOT/Native/include/zdpi.h" .
 
+# 6. IPv6/dual-stack safety for the embedded engine: AF_INET-only resolve()
+#    when no physical IPv6 uplink exists, clean SOCKS5 REP 0x04 rejection of
+#    raw IPv6 targets, and a remote_sock() safeguard. Applied to the copied
+#    proxy.c by a tracked, idempotent script (Vendor/byedpi is a submodule).
+python3 "$ROOT/Native/patches/apply_proxy_patch.py" proxy.c
+patch_check proxy.c '#include "zdpi.h"'
+patch_check proxy.c "hints.ai_family = (params.ipv6 && zdpi_ipv6_available())"
+patch_check proxy.c "ss: ipv6 unavailable, rejecting"
+patch_check proxy.c "refusing raw ipv6 target"
+
 echo "==> Compiling byedpi"
 CFLAGS="$TARGET_FLAGS -O2 -std=gnu99 -D_DARWIN_C_SOURCE -DZDPI_EMBED -Dmain=ciadpi_main -I. -Wno-unused -Wno-unused-parameter -Wno-deprecated-declarations"
 OBJS=()
@@ -83,6 +93,9 @@ _zdpi_is_running
 _zdpi_redirect_stderr
 _zdpi_set_bound_interface
 _zdpi_bound_interface
+_zdpi_ipv6_available
+_zdpi_ipv6_invalidate
+_zdpi_ipv4_gateway
 EOF
 if xcrun --sdk "$SDK" ld -r -arch "$ARCH" -exported_symbols_list "$OUT/obj/zdpi.exp" \
         -o "$OUT/obj/ciadpi_merged.o" "${OBJS[@]}" 2>"$OUT/obj/ld.log"; then

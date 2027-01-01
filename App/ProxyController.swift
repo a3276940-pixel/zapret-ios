@@ -18,6 +18,7 @@ final class ProxyController {
     private(set) var startedAt: Date?
     private(set) var network: NetworkKind = .other
     private(set) var interfaceName: String?
+    private(set) var ipv4Gateway: String?
     private(set) var activeStrategyID: String?
     /// Port the engine actually listens on (may differ from the preferred one).
     private(set) var activePort: Int?
@@ -29,6 +30,7 @@ final class ProxyController {
     @ObservationIgnored private var config = AppConfig()
     @ObservationIgnored private var pendingRestart: Task<Void, Never>?
     @ObservationIgnored private var interfaceIndex: UInt32 = 0
+    @ObservationIgnored private var hasAttachedUplink = false
 
     var isRunning: Bool { state == .running }
 
@@ -143,32 +145,95 @@ final class ProxyController {
 
     private func pathChanged(_ selection: UplinkInterface?) {
         // No physical uplink is available right now (handover, airplane mode,
-        // or only a tunnel left). Keep the previous binding: falling back to
-        // the VPN tunnel would create a routing loop.
+        // or a path exposing only utun/ipsec/lo0). Ignore the update entirely
+        // and keep the previous binding: binding to a virtual tunnel would
+        // route the engine's own traffic back into the VPN.
         guard let selection else { return }
 
-        let indexChanged = selection.index != interfaceIndex
-        let nameChanged = selection.name != interfaceName
-        let kindChanged = selection.kind != network
         let oldName = interfaceName
-        if indexChanged {
+        let oldIndex = interfaceIndex
+        let oldKind = network
+        let oldGateway = ipv4Gateway
+
+        // First physical selection after launch. Bind it for new sockets and
+        // update the strategy/UI state, but do not tear down a running engine:
+        // the initial NWPath callback usually arrives right after start(), and
+        // the engine was launched with the best kind known at that moment.
+        if !hasAttachedUplink {
+            hasAttachedUplink = true
             interfaceIndex = selection.index
+            interfaceName = selection.name
+            network = selection.kind
+            if let gateway = selection.ipv4Gateway { ipv4Gateway = gateway }
             // Applies to new connections immediately, no restart required.
             zdpi_set_bound_interface(selection.index)
+            zdpi_ipv6_invalidate()
+            if isRunning {
+                var message = "proxy: uplink \(selection.name) (\(selection.kind.rawValue))"
+                if let gateway = ipv4Gateway { message += ", gw \(gateway)" }
+                Log.write(message)
+            }
+            return
         }
-        interfaceName = selection.name
 
-        guard kindChanged || indexChanged || nameChanged else { return }
-        let oldKind = network
-        if kindChanged { network = selection.kind }
+        let identityChanged = selection.index != oldIndex || selection.name != oldName
+        let kindChanged = selection.kind != oldKind
+        let realKindChanged = kindChanged && oldKind != .other
+        // Only a known gateway changing to a different known gateway is a
+        // real change. Route-table absence (nil) while a VPN owns the default
+        // route is not a gateway change and must not cause restarts.
+        let gatewayChanged = oldGateway != nil
+            && selection.ipv4Gateway != nil
+            && oldGateway != selection.ipv4Gateway
+
+        // Keep the physical binding current for new sockets immediately.
+        if selection.index != interfaceIndex {
+            interfaceIndex = selection.index
+            zdpi_set_bound_interface(selection.index)
+        }
+        zdpi_ipv6_invalidate()
+        if selection.name != interfaceName { interfaceName = selection.name }
+        if selection.kind != network { network = selection.kind }
+        if let gateway = selection.ipv4Gateway, gateway != ipv4Gateway {
+            ipv4Gateway = gateway
+        }
 
         guard isRunning else { return }
-        if kindChanged && oldKind != .other {
-            Log.write("proxy: network \(oldKind.rawValue) → \(selection.kind.rawValue), iface=\(selection.name)")
-        } else if indexChanged {
-            Log.write("proxy: interface \(oldName ?? "—") → \(selection.name)")
+        guard identityChanged || realKindChanged || gatewayChanged else {
+            // A newly visible gateway on the same interface is useful state,
+            // but it is not a reason to restart the engine.
+            if oldGateway == nil, let gateway = ipv4Gateway {
+                Log.write("proxy: gateway \(gateway) via \(selection.name)")
+            }
+            return
         }
-        scheduleRestart(reason: kindChanged ? "network \(selection.kind.rawValue)" : "interface \(selection.name)")
+
+        var parts: [String] = []
+        if realKindChanged {
+            parts.append("network \(oldKind.rawValue) → \(selection.kind.rawValue)")
+        }
+        if identityChanged {
+            var detail = "interface \(oldName ?? "—") → \(selection.name)"
+            if selection.index != oldIndex { detail += " (idx \(oldIndex) → \(selection.index))" }
+            parts.append(detail)
+        }
+        if gatewayChanged, let newGateway = selection.ipv4Gateway {
+            parts.append("gateway \(oldGateway ?? "—") → \(newGateway)")
+        }
+        if let gateway = ipv4Gateway, !gatewayChanged {
+            parts.append("gw \(gateway)")
+        }
+        Log.write("proxy: " + parts.joined(separator: ", "))
+
+        let reason: String
+        if identityChanged {
+            reason = "interface \(selection.name)"
+        } else if realKindChanged {
+            reason = "network \(selection.kind.rawValue)"
+        } else {
+            reason = "gateway \(selection.ipv4Gateway ?? "—")"
+        }
+        scheduleRestart(reason: reason)
     }
 
     private func scheduleRestart(reason: String) {

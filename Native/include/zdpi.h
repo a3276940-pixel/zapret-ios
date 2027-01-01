@@ -38,6 +38,31 @@ int zdpi_is_running(void);
 void zdpi_set_bound_interface(unsigned int ifindex);
 unsigned int zdpi_bound_interface(void);
 
+/*
+ * 1 when the device currently has a usable physical IPv6 uplink:
+ * a real network interface (Wi-Fi `en*`, cellular `pdp_ip*`, wired/eth-like,
+ * never utun/ipsec/lo/tap/tun/ppp/awdl/bridge/... virtual interfaces) that has
+ * a non-link-local, non-loopback IPv6 address (global or ULA) AND an IPv6
+ * default route (::/0) in the routing table. Thread safe; the result is cached
+ * for at most 1 second so resolve() does not query the kernel per connection.
+ */
+int zdpi_ipv6_available(void);
+
+/* Drop the cached zdpi_ipv6_available() result (e.g. after a path change). */
+void zdpi_ipv6_invalidate(void);
+
+/*
+ * Resolve the IPv4 gateway of the physical interface `ifname`.
+ * Prefers an IPv4 default route (0.0.0.0/0) via that interface; when a VPN
+ * owns the main default route and no default route is exposed for this
+ * interface, falls back to the broadest-prefix gateway route via the same
+ * interface. Ignores 0.0.0.0 / self-address / no-gateway entries.
+ *
+ * Returns 1 and writes the dotted-quad gateway into `out` (NUL terminated,
+ * bounded by `outlen`), or 0 when no usable gateway exists or args are bad.
+ */
+int zdpi_ipv4_gateway(const char *ifname, char *out, int outlen);
+
 /* Redirect process stderr (where byedpi writes its log) to a file. */
 int zdpi_redirect_stderr(const char *path);
 

@@ -14,6 +14,10 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
 
     private var config = AppConfig()
     private var network: NetworkKind = .other
+    private var interfaceName: String?
+    private var interfaceIndex: UInt32 = 0
+    private var ipv4Gateway: String?
+    private var hasAttachedUplink = false
     private var startedAt = Date()
     private var restarts = 0
     private var lastError: String?
@@ -28,9 +32,21 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
         zdpi_redirect_stderr(Paths.engineLog.path)
 
         config = ConfigStore.load()
-        network = PacketTunnelProvider.currentNetworkKind()
+        interfaceName = nil
+        interfaceIndex = 0
+        ipv4Gateway = nil
+        hasAttachedUplink = false
+        if let uplink = PacketTunnelProvider.currentUplink() {
+            network = uplink.kind
+            interfaceName = uplink.name
+            interfaceIndex = uplink.index
+            ipv4Gateway = uplink.ipv4Gateway
+            hasAttachedUplink = true
+        } else {
+            network = .other
+        }
         startedAt = Date()
-        Log.write("start: v\(AppIdentity.appVersion) (\(AppIdentity.buildNumber)), network=\(network.rawValue), group=\(AppIdentity.appGroupID), shared=\(Paths.hasSharedContainer)")
+        Log.write("start: v\(AppIdentity.appVersion) (\(AppIdentity.buildNumber)), network=\(network.rawValue), iface=\(interfaceName ?? "—"), group=\(AppIdentity.appGroupID), shared=\(Paths.hasSharedContainer)")
 
         setTunnelNetworkSettings(makeNetworkSettings()) { [weak self] error in
             guard let self else { return }
@@ -59,6 +75,8 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
 
     override func stopTunnel(with reason: NEProviderStopReason, completionHandler: @escaping () -> Void) {
         Log.write("stop: reason=\(reason.rawValue)")
+        pendingNetworkChange?.cancel()
+        pendingNetworkChange = nil
         pathMonitor?.cancel()
         pathMonitor = nil
         listsTimer?.cancel()
@@ -271,39 +289,111 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
 
     private func handlePath(_ path: Network.NWPath) {
         guard path.status == .satisfied else { return }
-        let kind = PacketTunnelProvider.kind(of: path)
-        guard kind != network else { return }
+        // Ignore paths that expose only a tunnel/virtual interface (our own
+        // utun, sing-box utun7/utun8, ipsec, lo0). Never map them to .other
+        // and never restart the engine for them.
+        guard let selection = NetworkPathSelector.select(from: path) else { return }
 
+        let oldKind = network
+        let oldName = interfaceName
+        let oldIndex = interfaceIndex
+        let oldGateway = ipv4Gateway
+
+        let identityChanged = selection.name != oldName || selection.index != oldIndex
+        let kindChanged = selection.kind != oldKind
+        let realKindChanged = kindChanged && oldKind != .other
+        // Ignore nil gateway (route hidden while a VPN owns the default
+        // route); only a known gateway changing to another known gateway is
+        // a real network change.
+        let gatewayChanged = oldGateway != nil
+            && selection.ipv4Gateway != nil
+            && oldGateway != selection.ipv4Gateway
+
+        let firstSelection = !hasAttachedUplink
+        hasAttachedUplink = true
+        network = selection.kind
+        interfaceName = selection.name
+        interfaceIndex = selection.index
+        if let gateway = selection.ipv4Gateway, gateway != ipv4Gateway {
+            ipv4Gateway = gateway
+        }
+        // Let the C IPv6 route detector refresh after a physical path change.
+        zdpi_ipv6_invalidate()
+
+        if firstSelection {
+            // startTunnel already resolved the uplink before launching the
+            // engine, so the first path notification normally matches what is
+            // running. Do not restart just because a utun came up or the
+            // gateway became visible; only correct a launch choice that would
+            // use the wrong per-network strategy (unknown/wifi -> cellular).
+            let strategyMismatch = realKindChanged
+                || (oldKind == .other && selection.kind == .cellular
+                    && config.separateCellularProfile)
+            if strategyMismatch {
+                Log.write("network changed: \(oldKind.rawValue) → \(selection.kind.rawValue), iface=\(selection.name)")
+                scheduleEngineRestart(reason: "network \(selection.kind.rawValue)")
+            }
+            return
+        }
+
+        guard identityChanged || realKindChanged || gatewayChanged else { return }
+
+        var parts: [String] = []
+        if realKindChanged {
+            parts.append("network \(oldKind.rawValue) → \(selection.kind.rawValue)")
+        }
+        if identityChanged {
+            var detail = "interface \(oldName ?? "—") → \(selection.name)"
+            if selection.index != oldIndex { detail += " (idx \(oldIndex) → \(selection.index))" }
+            parts.append(detail)
+        }
+        if gatewayChanged, let newGateway = selection.ipv4Gateway {
+            parts.append("gateway \(oldGateway ?? "—") → \(newGateway)")
+        }
+        if let gateway = ipv4Gateway, !gatewayChanged {
+            parts.append("gw \(gateway)")
+        }
+        Log.write("network changed: " + parts.joined(separator: ", "))
+
+        let reason: String
+        if identityChanged {
+            reason = "interface \(selection.name)"
+        } else if realKindChanged {
+            reason = "network \(selection.kind.rawValue)"
+        } else {
+            reason = "gateway \(selection.ipv4Gateway ?? "—")"
+        }
+        scheduleEngineRestart(reason: reason)
+    }
+
+    private func scheduleEngineRestart(reason: String) {
         pendingNetworkChange?.cancel()
         let work = DispatchWorkItem { [weak self] in
             guard let self else { return }
-            let old = self.network
-            self.network = kind
-            Log.write("network changed: \(old.rawValue) → \(kind.rawValue)")
-            // Always restart: the per-IP strategy cache learned on another
-            // network (other DPI) is not valid here.
-            self.restartEngine(reason: "network \(kind.rawValue)")
+            // Restart on a real physical/gateway change: the per-IP strategy
+            // cache learned on another network (other DPI) is not valid here.
+            self.restartEngine(reason: reason)
         }
         pendingNetworkChange = work
         controlQueue.asyncAfter(deadline: .now() + 1.5, execute: work)
     }
 
-    private static func kind(of path: Network.NWPath) -> NetworkKind {
-        NetworkPathSelector.select(from: path)?.kind ?? .other
-    }
-
-    static func currentNetworkKind() -> NetworkKind {
+    static func currentUplink() -> UplinkInterface? {
         let monitor = Network.NWPathMonitor()
         let sem = DispatchSemaphore(value: 0)
-        var result: NetworkKind = .other
+        var result: UplinkInterface?
         monitor.pathUpdateHandler = { path in
-            result = kind(of: path)
+            result = NetworkPathSelector.select(from: path)
             sem.signal()
         }
         monitor.start(queue: DispatchQueue(label: "zapret.path.once"))
         _ = sem.wait(timeout: .now() + 1)
         monitor.cancel()
         return result
+    }
+
+    static func currentNetworkKind() -> NetworkKind {
+        currentUplink()?.kind ?? .other
     }
 
     static func radioTechnology() -> String? {

@@ -1,3 +1,4 @@
+import Foundation
 import NetworkExtension
 import SwiftUI
 
@@ -16,10 +17,20 @@ struct HomeView: View {
                         Text(statusTitle)
                             .font(.title2.weight(.bold))
                             .contentTransition(.numericText())
-                        Text(subtitle)
+                        if model.isOn, let since = model.startedAt {
+                            TimelineView(.periodic(from: .now, by: 1)) { context in
+                                Text("Работает \(Self.elapsedClock(since: since, now: context.date))")
+                                    .monospacedDigit()
+                                    .contentTransition(.numericText())
+                            }
                             .font(.subheadline)
                             .foregroundStyle(.secondary)
-                            .multilineTextAlignment(.center)
+                        } else {
+                            Text(subtitle)
+                                .font(.subheadline)
+                                .foregroundStyle(.secondary)
+                                .multilineTextAlignment(.center)
+                        }
                     }
                     .animation(.snappy, value: statusTitle)
 
@@ -102,11 +113,21 @@ struct HomeView: View {
         return model.isOn ? "Обход включён" : "Обход выключен"
     }
 
+    /// Live elapsed-time clock shown under the start button while connected.
+    private static func elapsedClock(since: Date, now: Date) -> String {
+        let total = max(0, Int(now.timeIntervalSince(since)))
+        let hours = total / 3600
+        let minutes = (total % 3600) / 60
+        let seconds = total % 60
+        if hours > 0 {
+            return String(format: "%d:%02d:%02d", hours, minutes, seconds)
+        }
+        return String(format: "%02d:%02d", minutes, seconds)
+    }
+
     private var subtitle: String {
         if model.isOn, let since = model.startedAt {
-            let f = RelativeDateTimeFormatter()
-            f.unitsStyle = .short
-            return "Работает \(f.localizedString(for: since, relativeTo: Date()).replacingOccurrences(of: "назад", with: "").trimmingCharacters(in: .whitespaces))"
+            return "Работает \(Self.elapsedClock(since: since, now: Date()))"
         }
         return model.mode == .vpn
             ? "Локальный VPN-туннель с движком byedpi"

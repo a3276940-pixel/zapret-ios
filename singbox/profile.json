@@ -3,21 +3,26 @@
     "final": "remote",
     "servers": [
       {
-        "server": "1.1.1.1",
+        "domain_resolver": "bootstrap",
+        "server": "9.9.9.9",
         "tag": "remote",
         "type": "https"
+      },
+      {
+        "server": "9.9.9.9",
+        "tag": "bootstrap",
+        "type": "udp"
       }
     ],
-    "strategy": "prefer_ipv4"
+    "strategy": "ipv4_only"
   },
   "inbounds": [
     {
       "address": [
-        "172.19.0.1/30",
-        "fdfe:dcba:9876::1/126"
+        "172.19.0.1/30"
       ],
       "auto_route": true,
-      "strict_route": true,
+      "strict_route": false,
       "tag": "tun-in",
       "type": "tun"
     }
@@ -31,43 +36,13 @@
       "type": "direct"
     },
     {
-      "interval": "1m",
-      "outbounds": [
-        "zapret-1",
-        "zapret-2",
-        "zapret-3",
-        "zapret-4"
-      ],
-      "tag": "zapret",
-      "tolerance": 300,
-      "type": "urltest",
-      "url": "https://www.gstatic.com/generate_204"
+      "tag": "block",
+      "type": "block"
     },
     {
       "server": "127.0.0.1",
       "server_port": 10920,
-      "tag": "zapret-1",
-      "type": "socks",
-      "version": "5"
-    },
-    {
-      "server": "127.0.0.1",
-      "server_port": 10921,
-      "tag": "zapret-2",
-      "type": "socks",
-      "version": "5"
-    },
-    {
-      "server": "127.0.0.1",
-      "server_port": 10922,
-      "tag": "zapret-3",
-      "type": "socks",
-      "version": "5"
-    },
-    {
-      "server": "127.0.0.1",
-      "server_port": 10923,
-      "tag": "zapret-4",
+      "tag": "zapret",
       "type": "socks",
       "version": "5"
     }
@@ -87,11 +62,24 @@
     ],
     "rules": [
       {
+        "ip_version": 6,
+        "outbound": "block"
+      },
+      {
         "action": "sniff"
       },
       {
         "action": "hijack-dns",
         "protocol": "dns"
+      },
+      {
+        "outbound": "block",
+        "protocol": "quic"
+      },
+      {
+        "network": "udp",
+        "outbound": "block",
+        "port": 443
       },
       {
         "ip_is_private": true,

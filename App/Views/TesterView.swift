@@ -1,3 +1,4 @@
+import Foundation
 import SwiftUI
 
 struct TesterView: View {
@@ -6,6 +7,13 @@ struct TesterView: View {
     @State private var applyTarget: StrategyTester.Result?
 
     private var tester: StrategyTester { model.tester }
+
+    private var applyTitle: String {
+        guard let target = applyTarget else { return "" }
+        return target.eligible
+            ? "Применить «\(target.name)»"
+            : "Применить «\(target.name)» (не прошла проверку)"
+    }
 
     var body: some View {
         NavigationStack {
@@ -37,12 +45,12 @@ struct TesterView: View {
                         .listRowInsets(EdgeInsets())
                     }
                 } footer: {
-                    Text("Каждая стратегия запускается локально и проверяет YouTube и Discord в текущей сети. Обход на время проверки выключается и включается обратно. Проверку стоит повторить отдельно на Wi-Fi и на мобильном интернете.")
+                    Text("Каждая стратегия запускается локально. Этап A — TLS 1.3 и HTTP для YouTube, Google, Discord и Telegram. Этап B — загрузка \(TesterTuning.quickStageBRequestBytes / 1_048_576) МБ (быстрый) или \(TesterTuning.fullStageBRequestBytes / 1_048_576) МБ (полный) с googlevideo.com: TTFB, скорость после 512 КБ (порог \(TesterTuning.minPost512Mbps) Мбит/с), зависания >2 с и сбросы. Этап C — параллельные потоки (быстрый: \(TesterTuning.quickConcurrency), полный: \(TesterTuning.fullConcurrency)): срезы по 512 КБ и одно превью ytimg.com. Telegram и цели этапа A, недоступные даже без обхода, фиксируются как диагностические и не блокируют выбор, если остальные проверки прошли. Быстрый режим проверяет избранные стратегии, полный — все. Обход на время проверки выключается и включается обратно. Проверку стоит повторить отдельно на Wi-Fi и на мобильном интернете.")
                 }
 
                 if let baseline = tester.baseline {
                     Section("Без обхода") {
-                        ResultRow(result: baseline, total: StrategyTester.targets.count)
+                        ResultRow(result: baseline)
                     }
                 }
 
@@ -52,7 +60,7 @@ struct TesterView: View {
                             Button {
                                 applyTarget = result
                             } label: {
-                                ResultRow(result: result, total: StrategyTester.targets.count)
+                                ResultRow(result: result)
                             }
                             .buttonStyle(.plain)
                         }
@@ -64,7 +72,7 @@ struct TesterView: View {
                 }
             }
             .navigationTitle("Подбор стратегии")
-            .confirmationDialog("Применить «\(applyTarget?.name ?? "")»",
+            .confirmationDialog(applyTitle,
                                 isPresented: Binding(get: { applyTarget != nil }, set: { if !$0 { applyTarget = nil } }),
                                 titleVisibility: .visible) {
                 if let result = applyTarget {
@@ -85,40 +93,161 @@ struct TesterView: View {
 
 private struct ResultRow: View {
     let result: StrategyTester.Result
-    let total: Int
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            HStack {
-                Text(result.name).font(.body.weight(.semibold))
-                Spacer()
-                Text("\(result.passed)/\(total)")
-                    .font(.body.monospacedDigit().weight(.semibold))
-                    .foregroundStyle(color)
-            }
-            HStack(spacing: 12) {
-                Label("YouTube \(result.passed(group: "yt"))/4", systemImage: "play.rectangle")
-                Label("Discord \(result.passed(group: "dc"))/4", systemImage: "message")
-                if result.avgMillis > 0 {
-                    Text("\(result.avgMillis) мс")
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Text(result.name)
+                    .font(.body.weight(.semibold))
+                Spacer(minLength: 4)
+                VStack(alignment: .trailing, spacing: 1) {
+                    Text(String(format: "%.1f", result.compositeScore))
+                        .font(.body.monospacedDigit().weight(.semibold))
+                        .foregroundStyle(scoreColor)
+                    Text(result.eligible ? "подходит" : "не прошла")
+                        .font(.caption2)
+                        .foregroundStyle(result.eligible ? Color.green : Color.secondary)
                 }
             }
-            .font(.caption)
-            .foregroundStyle(.secondary)
-            let failed = result.targets.filter { !$0.ok }
-            if !failed.isEmpty {
-                Text(failed.map { "\($0.id): \($0.detail)" }.joined(separator: " · "))
+
+            stageAView
+            statusLine(color: stageBColor, text: stageBSummary)
+            statusLine(color: stageCColor, text: stageCSummary)
+
+            if let detail = failureDetail {
+                Text(detail)
                     .font(.caption2)
                     .foregroundStyle(.secondary)
-                    .lineLimit(2)
+                    .lineLimit(3)
             }
         }
         .contentShape(Rectangle())
     }
 
-    private var color: Color {
-        if result.passed == total { return .green }
-        if result.passed == 0 { return .red }
-        return .orange
+    @ViewBuilder
+    private var stageAView: some View {
+        HStack(alignment: .top, spacing: 10) {
+            VStack(alignment: .leading, spacing: 3) {
+                ForEach(Array(result.stageA.prefix(2))) { check in
+                    stageACell(check)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            VStack(alignment: .leading, spacing: 3) {
+                ForEach(Array(result.stageA.dropFirst(2))) { check in
+                    stageACell(check)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+
+    private func stageACell(_ check: StrategyTester.StageAResult) -> some View {
+        HStack(spacing: 4) {
+            Circle()
+                .fill(stageAColor(check))
+                .frame(width: 6, height: 6)
+            Text(check.name)
+                .foregroundStyle(.primary)
+            Text(check.summary)
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+        }
+        .font(.caption2)
+    }
+
+    private func statusLine(color: Color, text: String) -> some View {
+        HStack(spacing: 5) {
+            Circle()
+                .fill(color)
+                .frame(width: 6, height: 6)
+            Text(text)
+                .font(.caption2)
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+                .minimumScaleFactor(0.75)
+        }
+    }
+
+    private var stageBSummary: String {
+        let b = result.stageB
+        if b.status == 0 && b.bytes == 0 && b.ttfbMs == 0 && b.stalls == 0 && b.resets == 0 {
+            return "B · не выполнен"
+        }
+        var text = "B · TTFB \(b.ttfbMs) мс · \(formatMbps(b.post512Mbps)) Мбит/с (512КБ+) · \(formatBytes(b.bytes)) · завис. \(b.stalls)"
+        if b.resets > 0 {
+            text += " · сбр. \(b.resets)"
+        }
+        return text
+    }
+
+    private var stageCSummary: String {
+        let c = result.stageC
+        guard c.ran else {
+            if let failure = c.failure, !failure.isEmpty {
+                return "C · пропущен (\(failure))"
+            }
+            return "C · пропущен"
+        }
+        var text = "C · \(formatMbps(c.aggregateMbps)) Мбит/с · \(c.succeeded)/\(c.requested)"
+        if c.failed > 0 {
+            text += " (ошибок \(c.failed))"
+        }
+        text += " · завис. \(c.stalls)"
+        if c.resets > 0 {
+            text += " · сбр. \(c.resets)"
+        }
+        return text
+    }
+
+    private var failureDetail: String? {
+        var parts: [String] = []
+        if let engine = result.engineFailure {
+            parts.append(engine)
+        }
+        if result.engineFailure == nil, !result.stageB.ok, let failure = result.stageB.failure {
+            parts.append("B: \(failure)")
+        }
+        if result.stageC.ran, !result.stageC.ok, let failure = result.stageC.failure {
+            parts.append("C: \(failure)")
+        }
+        return parts.isEmpty ? nil : parts.joined(separator: " · ")
+    }
+
+    private var scoreColor: Color {
+        if result.engineFailure != nil { return .red }
+        if result.eligible { return .green }
+        if result.corePassed > 0 { return .orange }
+        return .red
+    }
+
+    private var stageBColor: Color {
+        result.stageB.ok ? .green : .red
+    }
+
+    private var stageCColor: Color {
+        let c = result.stageC
+        if !c.ran { return Color.gray.opacity(0.6) }
+        if c.ok { return .green }
+        return c.succeeded > 0 ? .orange : .red
+    }
+
+    private func stageAColor(_ check: StrategyTester.StageAResult) -> Color {
+        if check.ok { return .green }
+        return check.isCore ? .red : .orange
+    }
+
+    private func formatMbps(_ value: Double) -> String {
+        String(format: "%.1f", value)
+    }
+
+    private func formatBytes(_ value: Int) -> String {
+        if value >= 1_048_576 {
+            return String(format: "%.1f МБ", Double(value) / 1_048_576.0)
+        }
+        if value >= 1024 {
+            return "\(value / 1024) КБ"
+        }
+        return "\(value) Б"
     }
 }

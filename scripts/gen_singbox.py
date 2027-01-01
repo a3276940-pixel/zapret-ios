@@ -15,20 +15,138 @@ EXTRA_LISTS = [Path(__file__).resolve().parent.parent / "Resources/lists/list-ex
 OWNER, REPO = "a3276940-pixel", "zapret-ios"
 # Must match EngineArgs.proxyPorts in Shared/EngineArgs.swift.
 PORTS = [10920, 10921, 10922, 10923]
+DEFAULT_PORT = PORTS[0]
+DEFAULT_DNS_SERVER = "9.9.9.9"
+# Must match SingBoxProfile.rootDomains. `domain_suffix` already covers every
+# subdomain, so subdomains under these roots collapse to the root itself.
+ROOT_DOMAINS = (
+    "googlevideo.com",
+    "youtube.com",
+    "googleapis.com",
+    "gstatic.com",
+    "ytimg.com",
+    "ggpht.com",
+    "youtu.be",
+    "discord.com",
+    "discordapp.com",
+    "discord.gg",
+)
 RULESET_URL = f"https://raw.githubusercontent.com/{OWNER}/{REPO}/main/singbox/zapret-domains.json"
+
+
+def clean_domain(raw):
+    """Returns a normalised domain or None for malformed entries."""
+    line = raw.split("#", 1)[0].strip()
+    while line.startswith("^"):
+        line = line[1:]
+    line = line.strip().lower()
+    if not line:
+        return None
+    if any(ch.isspace() for ch in line):
+        return None
+    if any(ch in line for ch in "/\\?:"):
+        return None
+    if line.startswith("*."):
+        line = line[2:]
+    elif line.startswith("."):
+        line = line[1:]
+    line = line.rstrip(".")
+    if not line or "*" in line:
+        return None
+    labels = line.split(".")
+    if len(labels) < 2:
+        return None
+    for label in labels:
+        if not label or label.startswith("-") or label.endswith("-"):
+            return None
+        if not all(ch.isalnum() or ch in "-_" for ch in label):
+            return None
+    return line
+
+
+def canonical_domain(domain):
+    """Collapses subdomains of the well-known roots to the root itself."""
+    for root in ROOT_DOMAINS:
+        if domain == root or domain.endswith("." + root):
+            return root
+    return domain
 
 
 def entries(text):
     out = []
-    for line in text.splitlines():
-        line = line.split("#", 1)[0].strip().lstrip("^").lower()
-        if line and " " not in line and "." in line and "/" not in line:
-            out.append(line)
+    seen = set()
+    for raw in text.splitlines():
+        domain = clean_domain(raw)
+        if domain is None:
+            continue
+        domain = canonical_domain(domain)
+        if domain not in seen:
+            seen.add(domain)
+            out.append(domain)
     return out
 
 
+def build_profile():
+    return {
+        "log": {"level": "warn"},
+        "dns": {
+            "servers": [
+                {
+                    "type": "https",
+                    "tag": "remote",
+                    "server": DEFAULT_DNS_SERVER,
+                    "domain_resolver": "bootstrap",
+                },
+                {"type": "udp", "tag": "bootstrap", "server": DEFAULT_DNS_SERVER},
+            ],
+            "final": "remote",
+            "strategy": "ipv4_only",
+        },
+        "inbounds": [{
+            "type": "tun",
+            "tag": "tun-in",
+            "address": ["172.19.0.1/30"],
+            "auto_route": True,
+            "strict_route": False,
+        }],
+        "outbounds": [
+            {"type": "direct", "tag": "direct"},
+            {"type": "block", "tag": "block"},
+            {
+                "type": "socks",
+                "tag": "zapret",
+                "server": "127.0.0.1",
+                "server_port": DEFAULT_PORT,
+                "version": "5",
+            },
+        ],
+        "route": {
+            "rules": [
+                {"ip_version": 6, "outbound": "block"},
+                {"action": "sniff"},
+                {"protocol": "dns", "action": "hijack-dns"},
+                {"protocol": "quic", "outbound": "block"},
+                {"network": "udp", "port": 443, "outbound": "block"},
+                {"ip_is_private": True, "outbound": "direct"},
+                {"rule_set": ["zapret-domains"], "outbound": "zapret"},
+                {"network": "udp", "port_range": ["50000:50100", "19294:19344"], "outbound": "zapret"},
+            ],
+            "rule_set": [{
+                "type": "remote",
+                "tag": "zapret-domains",
+                "format": "source",
+                "url": RULESET_URL,
+                "download_detour": "direct",
+                "update_interval": "24h",
+            }],
+            "final": "direct",
+            "auto_detect_interface": True,
+        },
+    }
+
+
 def main(out_dir="singbox", local_lists=None):
-    domains = set()
+    domains = set(ROOT_DOMAINS)
     for name in LISTS:
         if local_lists:
             with open(os.path.join(local_lists, name), encoding="utf-8") as f:
@@ -48,54 +166,7 @@ def main(out_dir="singbox", local_lists=None):
 
     os.makedirs(out_dir, exist_ok=True)
     ruleset = {"version": 2, "rules": [{"domain_suffix": sorted(domains)}]}
-    profile = {
-        "log": {"level": "warn"},
-        "dns": {
-            "servers": [{"type": "https", "tag": "remote", "server": "1.1.1.1"}],
-            "final": "remote",
-            "strategy": "prefer_ipv4",
-        },
-        "inbounds": [{
-            "type": "tun",
-            "tag": "tun-in",
-            "address": ["172.19.0.1/30", "fdfe:dcba:9876::1/126"],
-            "auto_route": True,
-            "strict_route": True,
-        }],
-        "outbounds": [
-            {"type": "direct", "tag": "direct"},
-            {
-                "type": "urltest",
-                "tag": "zapret",
-                "outbounds": [f"zapret-{i + 1}" for i in range(len(PORTS))],
-                "url": "https://www.gstatic.com/generate_204",
-                "interval": "1m",
-                "tolerance": 300,
-            },
-        ] + [
-            {"type": "socks", "tag": f"zapret-{i + 1}", "server": "127.0.0.1", "server_port": port, "version": "5"}
-            for i, port in enumerate(PORTS)
-        ],
-        "route": {
-            "rules": [
-                {"action": "sniff"},
-                {"protocol": "dns", "action": "hijack-dns"},
-                {"ip_is_private": True, "outbound": "direct"},
-                {"rule_set": ["zapret-domains"], "outbound": "zapret"},
-                {"network": "udp", "port_range": ["50000:50100", "19294:19344"], "outbound": "zapret"},
-            ],
-            "rule_set": [{
-                "type": "remote",
-                "tag": "zapret-domains",
-                "format": "source",
-                "url": RULESET_URL,
-                "download_detour": "direct",
-                "update_interval": "24h",
-            }],
-            "final": "direct",
-            "auto_detect_interface": True,
-        },
-    }
+    profile = build_profile()
     for name, data in (("zapret-domains.json", ruleset), ("profile.json", profile)):
         with open(os.path.join(out_dir, name), "w", encoding="utf-8") as f:
             json.dump(data, f, ensure_ascii=False, indent=2, sort_keys=True)
