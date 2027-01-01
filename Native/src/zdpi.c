@@ -24,9 +24,63 @@
 #include <netinet/in.h>
 #include <arpa/inet.h>
 
-#ifdef __APPLE__
+#if defined(__APPLE__)
 #include <sys/sysctl.h>
-#include <net/route.h>
+#include <sys/types.h>
+#ifndef PF_ROUTE
+#define PF_ROUTE 17
+#endif
+#ifndef NET_RT_DUMP
+#define NET_RT_DUMP 1
+#endif
+
+/* The iOS SDK does not ship the public BSD <net/route.h>. These are the
+ * stable XNU ABI fields needed to read sysctl(NET_RT_DUMP) routing messages;
+ * a size assertion below catches accidental layout drift at compile time. */
+struct zdpi_rt_metrics {
+    uint32_t rmx_locks;
+    uint32_t rmx_mtu;
+    uint32_t rmx_hopcount;
+    int32_t rmx_expire;
+    uint32_t rmx_recvpipe;
+    uint32_t rmx_sendpipe;
+    uint32_t rmx_ssthresh;
+    uint32_t rmx_rtt;
+    uint32_t rmx_rttvar;
+    uint32_t rmx_pksent;
+    uint32_t rmx_filler[4];
+};
+
+struct zdpi_rt_msghdr {
+    unsigned short rtm_msglen;
+    unsigned char rtm_version;
+    unsigned char rtm_type;
+    unsigned short rtm_index;
+    int rtm_flags;
+    int rtm_addrs;
+    pid_t rtm_pid;
+    int rtm_seq;
+    int rtm_errno;
+    int rtm_use;
+    uint32_t rtm_inits;
+    struct zdpi_rt_metrics rtm_rmx;
+};
+
+typedef char zdpi_rt_msghdr_size_check[
+    sizeof(struct zdpi_rt_msghdr) == 92 ? 1 : -1];
+
+#define ZDPI_RTM_VERSION 5
+#define ZDPI_RTF_UP 0x1
+#define ZDPI_RTF_GATEWAY 0x2
+#define ZDPI_RTF_REJECT 0x8
+#define ZDPI_RTF_BLACKHOLE 0x1000
+#define ZDPI_RTA_DST 0x1
+#define ZDPI_RTA_GATEWAY 0x2
+#define ZDPI_RTA_NETMASK 0x4
+#define ZDPI_RTAX_DST 0
+#define ZDPI_RTAX_GATEWAY 1
+#define ZDPI_RTAX_NETMASK 2
+#define ZDPI_RTAX_MAX 8
 #endif
 
 #include "params.h"
@@ -241,14 +295,14 @@ static int zdpi_darwin_default_route_via_physical(void)
         }
         p = buf;
         end = buf + got;
-        while (p + sizeof(struct rt_msghdr) <= end) {
-            struct rt_msghdr *rtm = (struct rt_msghdr *)(void *)p;
+        while (p + sizeof(struct zdpi_rt_msghdr) <= end) {
+            struct zdpi_rt_msghdr *rtm = (struct zdpi_rt_msghdr *)(void *)p;
             size_t msglen = rtm->rtm_msglen;
             char *msg_end, *cp;
             int i, is_default = 0, netmask_nonzero = 0;
             unsigned int ifindex;
 
-            if (msglen < sizeof(struct rt_msghdr) ||
+            if (msglen < sizeof(struct zdpi_rt_msghdr) ||
                     msglen > (size_t)(end - p)) {
                 break;
             }
@@ -256,16 +310,16 @@ static int zdpi_darwin_default_route_via_physical(void)
             cp = (char *)(rtm + 1);
             p = msg_end;
 
-            if (rtm->rtm_version != RTM_VERSION) {
+            if (rtm->rtm_version != ZDPI_RTM_VERSION) {
                 continue;
             }
-            if (!(rtm->rtm_flags & RTF_UP)) {
+            if (!(rtm->rtm_flags & ZDPI_RTF_UP)) {
                 continue;
             }
-            if (rtm->rtm_flags & (RTF_REJECT | RTF_BLACKHOLE)) {
+            if (rtm->rtm_flags & (ZDPI_RTF_REJECT | ZDPI_RTF_BLACKHOLE)) {
                 continue;
             }
-            for (i = 0; i < RTAX_MAX; i++) {
+            for (i = 0; i < ZDPI_RTAX_MAX; i++) {
                 const struct zdpi_rt_sockaddr *sa;
                 size_t salen, adv;
 
@@ -280,7 +334,7 @@ static int zdpi_darwin_default_route_via_physical(void)
                 if (salen > (size_t)(msg_end - cp)) {
                     break;
                 }
-                if (i == RTAX_DST) {
+                if (i == ZDPI_RTAX_DST) {
                     if (sa->family == AF_INET6 &&
                             salen >= sizeof(struct sockaddr_in6)) {
                         const struct sockaddr_in6 *s6 =
@@ -289,7 +343,7 @@ static int zdpi_darwin_default_route_via_physical(void)
                             is_default = 1;
                         }
                     }
-                } else if (i == RTAX_NETMASK && salen > 0) {
+                } else if (i == ZDPI_RTAX_NETMASK && salen > 0) {
                     /* Darwin trims trailing zero mask bytes; sin6_addr
                      * starts at offset 8. Any non-zero byte means a
                      * non-zero prefix, i.e. not ::/0. A zero-length
@@ -354,7 +408,7 @@ static int zdpi_linux_default_route_via_physical(void)
                 strcmp(dest, "00000000000000000000000000000000") != 0) {
             continue;
         }
-        /* RTF_UP must be set; skip reject/blackhole routes. */
+        /* ZDPI_RTF_UP must be set; skip reject/blackhole routes. */
         if (!(flags & 0x1) || (flags & 0x200)) {
             continue;
         }
@@ -554,8 +608,8 @@ static int zdpi_darwin_ipv4_gateway(const char *ifname,
         }
         p = buf;
         end = buf + got;
-        while (p + sizeof(struct rt_msghdr) <= end) {
-            struct rt_msghdr *rtm = (struct rt_msghdr *)(void *)p;
+        while (p + sizeof(struct zdpi_rt_msghdr) <= end) {
+            struct zdpi_rt_msghdr *rtm = (struct zdpi_rt_msghdr *)(void *)p;
             size_t msglen = rtm->rtm_msglen;
             char *msg_end, *cp;
             char rt_ifname[IFNAMSIZ];
@@ -564,7 +618,7 @@ static int zdpi_darwin_ipv4_gateway(const char *ifname,
             int prefix = 0, is_default;
             const size_t addr_off = offsetof(struct sockaddr_in, sin_addr);
 
-            if (msglen < sizeof(struct rt_msghdr) ||
+            if (msglen < sizeof(struct zdpi_rt_msghdr) ||
                     msglen > (size_t)(end - p)) {
                 break;
             }
@@ -572,13 +626,13 @@ static int zdpi_darwin_ipv4_gateway(const char *ifname,
             cp = (char *)(rtm + 1);
             p = msg_end;
 
-            if (rtm->rtm_version != RTM_VERSION) {
+            if (rtm->rtm_version != ZDPI_RTM_VERSION) {
                 continue;
             }
-            if (!(rtm->rtm_flags & RTF_UP)) {
+            if (!(rtm->rtm_flags & ZDPI_RTF_UP)) {
                 continue;
             }
-            if (rtm->rtm_flags & (RTF_REJECT | RTF_BLACKHOLE)) {
+            if (rtm->rtm_flags & (ZDPI_RTF_REJECT | ZDPI_RTF_BLACKHOLE)) {
                 continue;
             }
             if (rtm->rtm_index == 0 ||
@@ -590,7 +644,7 @@ static int zdpi_darwin_ipv4_gateway(const char *ifname,
             }
             memset(&dst, 0, sizeof(dst));
             memset(&gw, 0, sizeof(gw));
-            for (i = 0; i < RTAX_MAX; i++) {
+            for (i = 0; i < ZDPI_RTAX_MAX; i++) {
                 const struct zdpi_rt_sockaddr *sa;
                 size_t salen, adv;
 
@@ -605,7 +659,7 @@ static int zdpi_darwin_ipv4_gateway(const char *ifname,
                 if (salen > (size_t)(msg_end - cp)) {
                     break;
                 }
-                if (i == RTAX_DST) {
+                if (i == ZDPI_RTAX_DST) {
                     if (sa->family == AF_INET &&
                             salen >= addr_off + sizeof(struct in_addr)) {
                         const struct sockaddr_in *s4 =
@@ -613,7 +667,7 @@ static int zdpi_darwin_ipv4_gateway(const char *ifname,
                         dst = s4->sin_addr;
                         have_dst = 1;
                     }
-                } else if (i == RTAX_GATEWAY) {
+                } else if (i == ZDPI_RTAX_GATEWAY) {
                     if (sa->family == AF_INET &&
                             salen >= addr_off + sizeof(struct in_addr)) {
                         const struct sockaddr_in *s4 =
@@ -621,7 +675,7 @@ static int zdpi_darwin_ipv4_gateway(const char *ifname,
                         gw = s4->sin_addr;
                         have_gw = 1;
                     }
-                } else if (i == RTAX_NETMASK) {
+                } else if (i == ZDPI_RTAX_NETMASK) {
                     /* Netmask sa_family is not reliable after XNU scrub;
                      * the dump is AF_INET only, so decode it as IPv4. */
                     have_mask = 1;
@@ -693,7 +747,7 @@ static int zdpi_linux_ipv4_gateway(const char *ifname,
         if (strcmp(dev, ifname) != 0) {
             continue;
         }
-        /* RTF_UP must be set; skip reject/blackhole routes. */
+        /* ZDPI_RTF_UP must be set; skip reject/blackhole routes. */
         if (!(flags & 0x1) || (flags & 0x200)) {
             continue;
         }
