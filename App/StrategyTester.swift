@@ -941,12 +941,6 @@ private final class TesterStageAProbe: NSObject, URLSessionDataDelegate, @unchec
                 networkError = error
             }
         }
-        if !metricsCollected, let metrics = task.metrics {
-            if let raw = TesterStageAProbe.tlsRaw(from: metrics) {
-                tlsRaw = raw
-            }
-            metricsCollected = true
-        }
         lock.unlock()
         tryFinalize()
     }
@@ -982,11 +976,6 @@ private final class TesterStageAProbe: NSObject, URLSessionDataDelegate, @unchec
         if finished {
             lock.unlock()
             return
-        }
-        if !metricsCollected, let metrics = task?.metrics {
-            if let raw = TesterStageAProbe.tlsRaw(from: metrics) {
-                tlsRaw = raw
-            }
         }
         let snapshot = snapshotLocked()
         lock.unlock()
