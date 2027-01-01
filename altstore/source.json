@@ -23,6 +23,15 @@
       "screenshots": [],
       "versions": [
         {
+          "version": "1.3.1",
+          "buildVersion": "23",
+          "date": "2027-01-01T23:33:20Z",
+          "localizedDescription": "• Исправлены стратегии и подбор: убраны lossy hostSplit-оверрайды YouTube для sf/alt12/alt13/exp; тестер теперь добавляет --mod-http h,d как продакшен, логирует точные аргументы, результаты и причины FAIL, а прошлый tester.log сохраняется\n• Исправлены зависания YouTube и Telegram WSS: --tls-timeout 3 заменён на 5:2:16384 (не рвёт установившиеся потоки и отключается после 16 КБ), QUIC/UDP 443 и IPv6 отклоняются мгновенно без method: drop\n• Telegram: DC203 теперь использует WSS-эндпоинт DC2, логи ошибок и close-кодов стали понятными, ожидаемый шум ограничивается по частоте, при сбое WSS выполняется прямой TCP fallback\n• Профиль sing-box обновлён для 1.14+: http_clients и route.default_http_client вместо устаревших independent_cache и download_detour; локальный экспорт остаётся совместим с 1.12+\n• Журналы: метки времени с миллисекундами, безопасная запись и ротация, очистка на месте, экспорт с понятными именами и полный файл диагностики со всеми журналами, версией, устройством, настройками и списками\n• Прокси-режим: в журнал пишутся версия/сборка, ошибки запуска и перезапуска, а также аргументы движка при подробном журнале",
+          "downloadURL": "https://github.com/a3276940-pixel/zapret-ios/releases/download/v1.3.1/Zapret.ipa",
+          "size": 1296960,
+          "minOSVersion": "16.0"
+        },
+        {
           "version": "1.3.0",
           "buildVersion": "19",
           "date": "2027-01-01T18:15:28Z",
@@ -95,11 +104,11 @@
           "NSLocalNetworkUsageDescription": "Подбор стратегии запускает локальный прокси на 127.0.0.1."
         }
       },
-      "version": "1.3.0",
-      "versionDate": "2027-01-01T18:15:28Z",
-      "versionDescription": "• Встроен локальный tg-ws-proxy: MTProto→WebSocket (WSS kws*.web.telegram.org) для Telegram в обоих режимах, ссылка tg:// из карточки на главной; порт 1443–1448 и секрет сохраняются\n• Новый фоновый keep-alive: тихий AVAudioEngine + фоновая задача, не прерывает музыку; отдельный keep-alive для Telegram в VPN-режиме\n• Подбор стратегий больше не даёт нулевые результаты при включённом sing-box: URL googlevideo резолвится через SOCKS-порт проверяемого движка, движки тестера привязаны к физическому интерфейсу, добавлены iOS/Android player-клиенты\n• Этап B всегда качает 3 МБ с googlevideo.com с контролем зависаний >2 с; этап C всегда 12 параллельных запросов (10 googlevideo + ytimg + ggpht); рейтинг по устойчивой скорости и стабильности\n• sing-box 1.12+: типизированные DNS dns-remote/dns-local, reject/drop вместо outbound block, route.default_domain_resolver, чистые root-суффиксы\n• Сеть: 600 мс дебаунс и перезапуск только при смене физического интерфейса/IPv4-шлюза; сокеты движка (включая UDP) привязаны к физическому интерфейсу через IP_BOUND_IF/IPV6_BOUND_IF\n• IPv6: проверка глобального/ULA адреса на физическом интерфейсе; raw IPv6 ATYP=0x04 отклоняется с SOCKS5 REP=0x08",
-      "downloadURL": "https://github.com/a3276940-pixel/zapret-ios/releases/download/v1.3.0/Zapret.ipa",
-      "size": 1240504
+      "version": "1.3.1",
+      "versionDate": "2027-01-01T23:33:20Z",
+      "versionDescription": "• Исправлены стратегии и подбор: убраны lossy hostSplit-оверрайды YouTube для sf/alt12/alt13/exp; тестер теперь добавляет --mod-http h,d как продакшен, логирует точные аргументы, результаты и причины FAIL, а прошлый tester.log сохраняется\n• Исправлены зависания YouTube и Telegram WSS: --tls-timeout 3 заменён на 5:2:16384 (не рвёт установившиеся потоки и отключается после 16 КБ), QUIC/UDP 443 и IPv6 отклоняются мгновенно без method: drop\n• Telegram: DC203 теперь использует WSS-эндпоинт DC2, логи ошибок и close-кодов стали понятными, ожидаемый шум ограничивается по частоте, при сбое WSS выполняется прямой TCP fallback\n• Профиль sing-box обновлён для 1.14+: http_clients и route.default_http_client вместо устаревших independent_cache и download_detour; локальный экспорт остаётся совместим с 1.12+\n• Журналы: метки времени с миллисекундами, безопасная запись и ротация, очистка на месте, экспорт с понятными именами и полный файл диагностики со всеми журналами, версией, устройством, настройками и списками\n• Прокси-режим: в журнал пишутся версия/сборка, ошибки запуска и перезапуска, а также аргументы движка при подробном журнале",
+      "downloadURL": "https://github.com/a3276940-pixel/zapret-ios/releases/download/v1.3.1/Zapret.ipa",
+      "size": 1296960
     },
     {
       "name": "Zapret Lite",
@@ -112,6 +121,15 @@
       "category": "utilities",
       "screenshots": [],
       "versions": [
+        {
+          "version": "1.3.1",
+          "buildVersion": "23",
+          "date": "2027-01-01T23:33:20Z",
+          "localizedDescription": "• Исправлены стратегии и подбор: убраны lossy hostSplit-оверрайды YouTube для sf/alt12/alt13/exp; тестер теперь добавляет --mod-http h,d как продакшен, логирует точные аргументы, результаты и причины FAIL, а прошлый tester.log сохраняется\n• Исправлены зависания YouTube и Telegram WSS: --tls-timeout 3 заменён на 5:2:16384 (не рвёт установившиеся потоки и отключается после 16 КБ), QUIC/UDP 443 и IPv6 отклоняются мгновенно без method: drop\n• Telegram: DC203 теперь использует WSS-эндпоинт DC2, логи ошибок и close-кодов стали понятными, ожидаемый шум ограничивается по частоте, при сбое WSS выполняется прямой TCP fallback\n• Профиль sing-box обновлён для 1.14+: http_clients и route.default_http_client вместо устаревших independent_cache и download_detour; локальный экспорт остаётся совместим с 1.12+\n• Журналы: метки времени с миллисекундами, безопасная запись и ротация, очистка на месте, экспорт с понятными именами и полный файл диагностики со всеми журналами, версией, устройством, настройками и списками\n• Прокси-режим: в журнал пишутся версия/сборка, ошибки запуска и перезапуска, а также аргументы движка при подробном журнале",
+          "downloadURL": "https://github.com/a3276940-pixel/zapret-ios/releases/download/v1.3.1/ZapretLite.ipa",
+          "size": 1009045,
+          "minOSVersion": "16.0"
+        },
         {
           "version": "1.3.0",
           "buildVersion": "19",
@@ -173,14 +191,32 @@
           "NSLocalNetworkUsageDescription": "Zapret Lite запускает локальный прокси на 127.0.0.1 для sing-box."
         }
       },
-      "version": "1.3.0",
-      "versionDate": "2027-01-01T18:15:29Z",
-      "versionDescription": "• Встроен локальный tg-ws-proxy: MTProto→WebSocket (WSS kws*.web.telegram.org) для Telegram в обоих режимах, ссылка tg:// из карточки на главной; порт 1443–1448 и секрет сохраняются\n• Новый фоновый keep-alive: тихий AVAudioEngine + фоновая задача, не прерывает музыку; отдельный keep-alive для Telegram в VPN-режиме\n• Подбор стратегий больше не даёт нулевые результаты при включённом sing-box: URL googlevideo резолвится через SOCKS-порт проверяемого движка, движки тестера привязаны к физическому интерфейсу, добавлены iOS/Android player-клиенты\n• Этап B всегда качает 3 МБ с googlevideo.com с контролем зависаний >2 с; этап C всегда 12 параллельных запросов (10 googlevideo + ytimg + ggpht); рейтинг по устойчивой скорости и стабильности\n• sing-box 1.12+: типизированные DNS dns-remote/dns-local, reject/drop вместо outbound block, route.default_domain_resolver, чистые root-суффиксы\n• Сеть: 600 мс дебаунс и перезапуск только при смене физического интерфейса/IPv4-шлюза; сокеты движка (включая UDP) привязаны к физическому интерфейсу через IP_BOUND_IF/IPV6_BOUND_IF\n• IPv6: проверка глобального/ULA адреса на физическом интерфейсе; raw IPv6 ATYP=0x04 отклоняется с SOCKS5 REP=0x08",
-      "downloadURL": "https://github.com/a3276940-pixel/zapret-ios/releases/download/v1.3.0/ZapretLite.ipa",
-      "size": 955194
+      "version": "1.3.1",
+      "versionDate": "2027-01-01T23:33:20Z",
+      "versionDescription": "• Исправлены стратегии и подбор: убраны lossy hostSplit-оверрайды YouTube для sf/alt12/alt13/exp; тестер теперь добавляет --mod-http h,d как продакшен, логирует точные аргументы, результаты и причины FAIL, а прошлый tester.log сохраняется\n• Исправлены зависания YouTube и Telegram WSS: --tls-timeout 3 заменён на 5:2:16384 (не рвёт установившиеся потоки и отключается после 16 КБ), QUIC/UDP 443 и IPv6 отклоняются мгновенно без method: drop\n• Telegram: DC203 теперь использует WSS-эндпоинт DC2, логи ошибок и close-кодов стали понятными, ожидаемый шум ограничивается по частоте, при сбое WSS выполняется прямой TCP fallback\n• Профиль sing-box обновлён для 1.14+: http_clients и route.default_http_client вместо устаревших independent_cache и download_detour; локальный экспорт остаётся совместим с 1.12+\n• Журналы: метки времени с миллисекундами, безопасная запись и ротация, очистка на месте, экспорт с понятными именами и полный файл диагностики со всеми журналами, версией, устройством, настройками и списками\n• Прокси-режим: в журнал пишутся версия/сборка, ошибки запуска и перезапуска, а также аргументы движка при подробном журнале",
+      "downloadURL": "https://github.com/a3276940-pixel/zapret-ios/releases/download/v1.3.1/ZapretLite.ipa",
+      "size": 1009045
     }
   ],
   "news": [
+    {
+      "title": "Zapret Lite 1.3.1",
+      "identifier": "release-1.3.1-io.github.absolute2007.zapret.lite",
+      "caption": "• Исправлены стратегии и подбор: убраны lossy hostSplit-оверрайды YouTube для sf/alt12/alt13/exp; тестер теперь добавляе",
+      "date": "2027-01-01T23:33:20Z",
+      "tintColor": "#28DCAA",
+      "appID": "io.github.absolute2007.zapret.lite",
+      "notify": true
+    },
+    {
+      "title": "Zapret 1.3.1",
+      "identifier": "release-1.3.1-io.github.absolute2007.zapret",
+      "caption": "• Исправлены стратегии и подбор: убраны lossy hostSplit-оверрайды YouTube для sf/alt12/alt13/exp; тестер теперь добавляе",
+      "date": "2027-01-01T23:33:20Z",
+      "tintColor": "#28DCAA",
+      "appID": "io.github.absolute2007.zapret",
+      "notify": true
+    },
     {
       "title": "Zapret Lite 1.3.0",
       "identifier": "release-1.3.0-io.github.absolute2007.zapret.lite",
@@ -249,24 +285,6 @@
       "identifier": "release-1.1.2-io.github.absolute2007.zapret",
       "caption": "• Исправлено подключение Zapret Lite при включённом sing-box: движок теперь привязывается к физическому интерфейсу (Wi-F",
       "date": "2026-12-31T16:26:48Z",
-      "tintColor": "#28DCAA",
-      "appID": "io.github.absolute2007.zapret",
-      "notify": true
-    },
-    {
-      "title": "Zapret Lite 1.1.1",
-      "identifier": "release-1.1.1-io.github.absolute2007.zapret.lite",
-      "caption": "• Исправлена ошибка «Не удалось занять локальный порт (код -5)»: порт 1080 часто занят другими прокси-приложениями. Тепе",
-      "date": "2026-11-14T05:42:20Z",
-      "tintColor": "#28DCAA",
-      "appID": "io.github.absolute2007.zapret.lite",
-      "notify": true
-    },
-    {
-      "title": "Zapret 1.1.1",
-      "identifier": "release-1.1.1-io.github.absolute2007.zapret",
-      "caption": "• Исправлена ошибка «Не удалось занять локальный порт (код -5)»: порт 1080 часто занят другими прокси-приложениями. Тепе",
-      "date": "2026-11-14T05:42:20Z",
       "tintColor": "#28DCAA",
       "appID": "io.github.absolute2007.zapret",
       "notify": true
