@@ -27,11 +27,12 @@
 		<string>altstore</string>
 		<string>sidestore</string>
 		<string>sing-box</string>
+		<string>tg</string>
 	</array>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>NSLocalNetworkUsageDescription</key>
-	<string>Подбор стратегии запускает локальный прокси на 127.0.0.1.</string>
+	<string>Подбор стратегии и локальный прокси Telegram запускают серверы на 127.0.0.1.</string>
 	<key>UIApplicationSupportsIndirectInputEvents</key>
 	<true/>
 	<key>UIBackgroundModes</key>

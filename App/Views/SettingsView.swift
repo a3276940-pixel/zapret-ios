@@ -1,7 +1,9 @@
 import SwiftUI
+import UIKit
 
 struct SettingsView: View {
     @Environment(AppModel.self) private var model
+    @State private var telegramCopied = false
 
     var body: some View {
         @Bindable var model = model
@@ -27,6 +29,21 @@ struct SettingsView: View {
                     } footer: {
                         Text("iOS выгружает приложения из фона. Тихий аудиопоток (не мешает музыке) держит движок живым. Порт выбирается автоматически из 10920–10923; экспортированный профиль sing-box использует активный порт, а профиль по ссылке — 10920.")
                     }
+                }
+
+                Section {
+                    Toggle("Локальный прокси Telegram (tg-ws-proxy)", isOn: $model.config.telegramProxyEnabled)
+                    if model.config.telegramProxyEnabled {
+                        LabeledContent("Адрес", value: "127.0.0.1:\(model.telegram.activePort ?? TelegramProxyController.defaultPort)")
+                        Button(telegramCopied ? "Скопировано" : "Скопировать ссылку для Telegram") {
+                            UIPasteboard.general.string = model.telegram.link
+                            telegramCopied = true
+                        }
+                    }
+                } header: {
+                    Text("Telegram")
+                } footer: {
+                    Text("MTProto-трафик Telegram идёт через локальный tg-ws-proxy и WSS на web.telegram.org, где к нему применяется обход. Откройте карточку Telegram на главной и один раз добавьте ссылку в приложение Telegram. В режиме VPN приложение держится в фоне тихим аудио, в режиме прокси — общим keep-alive.")
                 }
 
                 Section {
@@ -91,7 +108,9 @@ struct SettingsView: View {
                     Link("zapret-discord-youtube (Flowseal)", destination: Links.upstreamRepo)
                     Link("byedpi (hufrea)", destination: URL(string: "https://github.com/hufrea/byedpi")!)
                     Link("hev-socks5-tunnel (heiher)", destination: URL(string: "https://github.com/heiher/hev-socks5-tunnel")!)
-                    Text("Списки доменов и фейковые пакеты взяты из zapret-discord-youtube (MIT). Движок десинхронизации — byedpi (MIT), tun2socks — hev-socks5-tunnel (MIT).")
+                    Link("tg-ws-proxy (Flowseal)", destination: URL(string: "https://github.com/Flowseal/tg-ws-proxy")!)
+                    Link("tg-ws-proxy-ios / SwTgWs (mIwr)", destination: URL(string: "https://github.com/mIwr/tg-ws-proxy-ios")!)
+                    Text("Списки доменов и фейковые пакеты взяты из zapret-discord-youtube (MIT). Движок десинхронизации — byedpi (MIT), tun2socks — hev-socks5-tunnel (MIT). Локальный прокси Telegram основан на tg-ws-proxy (MIT) и SwTgWs (MIT).")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                 }

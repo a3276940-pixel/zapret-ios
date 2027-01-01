@@ -17,19 +17,25 @@ OWNER, REPO = "a3276940-pixel", "zapret-ios"
 PORTS = [10920, 10921, 10922, 10923]
 DEFAULT_PORT = PORTS[0]
 DEFAULT_DNS_SERVER = "9.9.9.9"
+DEFAULT_DNS_PATH = "/dns-query"
 # Must match SingBoxProfile.rootDomains. `domain_suffix` already covers every
 # subdomain, so subdomains under these roots collapse to the root itself.
 ROOT_DOMAINS = (
     "googlevideo.com",
     "youtube.com",
-    "googleapis.com",
-    "gstatic.com",
+    "youtu.be",
     "ytimg.com",
     "ggpht.com",
-    "youtu.be",
+    "googleapis.com",
+    "gstatic.com",
+    "googleusercontent.com",
     "discord.com",
     "discordapp.com",
+    "discordapp.net",
     "discord.gg",
+    "discord.media",
+    "telegram.org",
+    "t.me",
 )
 RULESET_URL = f"https://raw.githubusercontent.com/{OWNER}/{REPO}/main/singbox/zapret-domains.json"
 
@@ -93,25 +99,27 @@ def build_profile():
             "servers": [
                 {
                     "type": "https",
-                    "tag": "remote",
+                    "tag": "dns-remote",
                     "server": DEFAULT_DNS_SERVER,
-                    "domain_resolver": "bootstrap",
+                    "path": DEFAULT_DNS_PATH,
                 },
-                {"type": "udp", "tag": "bootstrap", "server": DEFAULT_DNS_SERVER},
+                {"type": "local", "tag": "dns-local"},
             ],
-            "final": "remote",
+            "final": "dns-remote",
             "strategy": "ipv4_only",
+            "independent_cache": True,
         },
         "inbounds": [{
             "type": "tun",
             "tag": "tun-in",
             "address": ["172.19.0.1/30"],
+            "mtu": 1400,
             "auto_route": True,
             "strict_route": False,
+            "stack": "system",
         }],
         "outbounds": [
             {"type": "direct", "tag": "direct"},
-            {"type": "block", "tag": "block"},
             {
                 "type": "socks",
                 "tag": "zapret",
@@ -122,11 +130,11 @@ def build_profile():
         ],
         "route": {
             "rules": [
-                {"ip_version": 6, "outbound": "block"},
                 {"action": "sniff"},
                 {"protocol": "dns", "action": "hijack-dns"},
-                {"protocol": "quic", "outbound": "block"},
-                {"network": "udp", "port": 443, "outbound": "block"},
+                {"ip_version": 6, "action": "reject", "method": "drop"},
+                {"protocol": "quic", "action": "reject", "method": "drop"},
+                {"network": "udp", "port": 443, "action": "reject", "method": "drop"},
                 {"ip_is_private": True, "outbound": "direct"},
                 {"rule_set": ["zapret-domains"], "outbound": "zapret"},
                 {"network": "udp", "port_range": ["50000:50100", "19294:19344"], "outbound": "zapret"},
@@ -140,6 +148,7 @@ def build_profile():
                 "update_interval": "24h",
             }],
             "final": "direct",
+            "default_domain_resolver": "dns-local",
             "auto_detect_interface": True,
         },
     }

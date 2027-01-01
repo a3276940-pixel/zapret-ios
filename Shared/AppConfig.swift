@@ -125,6 +125,9 @@ struct AppConfig: Codable, Equatable {
     var proxyPort: Int = EngineArgs.proxyPorts[0]
     /// Proxy mode: play silence so iOS keeps the app (and engine) alive.
     var keepAliveAudio: Bool = true
+    /// Local Telegram MTProto → WebSocket bridge (tg-ws-proxy). Runs in both
+    /// modes while Zapret is on; Telegram adds the tg://proxy link once.
+    var telegramProxyEnabled: Bool = true
     /// Strategy used on Wi-Fi / wired-like networks.
     var wifiStrategyID: String = StrategyCatalog.defaultWifi
     /// Strategy used on cellular networks.
@@ -168,6 +171,7 @@ struct AppConfig: Codable, Equatable {
         proxyPort = (try? c.decode(Int.self, forKey: .proxyPort)) ?? d.proxyPort
         if !EngineArgs.proxyPorts.contains(proxyPort) { proxyPort = d.proxyPort } // 1.1.0 used 1080
         keepAliveAudio = (try? c.decode(Bool.self, forKey: .keepAliveAudio)) ?? d.keepAliveAudio
+        telegramProxyEnabled = (try? c.decode(Bool.self, forKey: .telegramProxyEnabled)) ?? d.telegramProxyEnabled
         wifiStrategyID = (try? c.decode(String.self, forKey: .wifiStrategyID)) ?? d.wifiStrategyID
         cellularStrategyID = (try? c.decode(String.self, forKey: .cellularStrategyID)) ?? d.cellularStrategyID
         separateCellularProfile = (try? c.decode(Bool.self, forKey: .separateCellularProfile)) ?? d.separateCellularProfile

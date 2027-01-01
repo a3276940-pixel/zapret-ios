@@ -17,12 +17,14 @@
 		1D87FCEF0E552C147FD3CFF5 /* TunFD.c in Sources */ = {isa = PBXBuildFile; fileRef = E35825BB0122F468D95BC5C0 /* TunFD.c */; };
 		210AC306E9E2F116BC04A6F4 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0B34830BE22E2F284643A4A6 /* SettingsView.swift */; };
 		266827DD520DF8B644F0DB3E /* Log.swift in Sources */ = {isa = PBXBuildFile; fileRef = 81572C6C1A9C01CDC0B7C76A /* Log.swift */; };
+		2AE219C5B5D5572A75D888DD /* BackgroundKeepAlive.swift in Sources */ = {isa = PBXBuildFile; fileRef = DB2BE8B92E85A334A886FE83 /* BackgroundKeepAlive.swift */; };
 		2D20DBEC99454E1913A9B2F0 /* AppConfig.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB6D63813DF767AD736FC8CE /* AppConfig.swift */; };
 		30958CBCFA1EAA865EB35AF8 /* ListStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2922A1B56EB46AD5AA8090D9 /* ListStore.swift */; };
 		314AF73A112212177B8114BE /* StrategiesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9A4EA27ACAB6CBF0B66BD572 /* StrategiesView.swift */; };
 		4BADDF967D945F6AB2B33B0E /* AppModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = C5137D7E37D3364C263E55DC /* AppModel.swift */; };
 		4BDB7CDDC14625CC7DD1BF78 /* AppIdentity.swift in Sources */ = {isa = PBXBuildFile; fileRef = 875F864508AA1DCC529DB93D /* AppIdentity.swift */; };
 		4EE76AB12C429C9DCB39D4BB /* ListsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B76E1CCF767427E3A2C28758 /* ListsView.swift */; };
+		58F8A78C1D06A5BC86A426E1 /* BackgroundKeepAlive.swift in Sources */ = {isa = PBXBuildFile; fileRef = DB2BE8B92E85A334A886FE83 /* BackgroundKeepAlive.swift */; };
 		5E695702CC7C6F81D3BD1691 /* PacketTunnelProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = CFF6CA208E9EC1075678348A /* PacketTunnelProvider.swift */; };
 		5FB6BD0632BB1AE75055EA11 /* ProxyController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 152AF382A09923ADDA5104C7 /* ProxyController.swift */; };
 		61EF399D498A29932756B7B6 /* AppIdentity.swift in Sources */ = {isa = PBXBuildFile; fileRef = 875F864508AA1DCC529DB93D /* AppIdentity.swift */; };
@@ -78,6 +80,8 @@
 		F6A022DB5DA17F709BB925B6 /* TunnelMessages.swift in Sources */ = {isa = PBXBuildFile; fileRef = 63D0BEA9C0F3FDCEBB505B99 /* TunnelMessages.swift */; };
 		F7643ADE108FA250ECCB17DD /* fake in Resources */ = {isa = PBXBuildFile; fileRef = 2E938FCE09634536B4B1F95A /* fake */; };
 		FEBADE988EB08EEFCE17F30A /* ListsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B76E1CCF767427E3A2C28758 /* ListsView.swift */; };
+		A1B2C3D4E5F60718293A4B5D /* TelegramProxy.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F60718293A4B5C /* TelegramProxy.swift */; };
+		A1B2C3D4E5F60718293A4B5E /* TelegramProxy.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F60718293A4B5C /* TelegramProxy.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -134,11 +138,13 @@
 		C23EC326A5A2559C4ADFA0D3 /* ZapretLite.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = ZapretLite.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		C5137D7E37D3364C263E55DC /* AppModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppModel.swift; sourceTree = "<group>"; };
 		CFF6CA208E9EC1075678348A /* PacketTunnelProvider.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PacketTunnelProvider.swift; sourceTree = "<group>"; };
+		DB2BE8B92E85A334A886FE83 /* BackgroundKeepAlive.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BackgroundKeepAlive.swift; sourceTree = "<group>"; };
 		E1EC13881EED37B5451796A1 /* NetworkPath.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NetworkPath.swift; sourceTree = "<group>"; };
 		E35825BB0122F468D95BC5C0 /* TunFD.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = TunFD.c; sourceTree = "<group>"; };
 		F252F1C4BE42202FD34D4F91 /* ZapretTunnel.appex */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = "wrapper.app-extension"; path = ZapretTunnel.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		F47EE52C985BE7B0AAAF8F5E /* Design.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Design.swift; sourceTree = "<group>"; };
 		FAE462B16ABA97D04A3EDF39 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		A1B2C3D4E5F60718293A4B5C /* TelegramProxy.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TelegramProxy.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXGroup section */
@@ -199,6 +205,8 @@
 			children = (
 				C5137D7E37D3364C263E55DC /* AppModel.swift */,
 				FAE462B16ABA97D04A3EDF39 /* Assets.xcassets */,
+				DB2BE8B92E85A334A886FE83 /* BackgroundKeepAlive.swift */,
+				A1B2C3D4E5F60718293A4B5C /* TelegramProxy.swift */,
 				152AF382A09923ADDA5104C7 /* ProxyController.swift */,
 				09DC7CEBB09F875466542182 /* StrategyTester.swift */,
 				BE40CCBDE0BC8EA9D25BE049 /* TunnelManager.swift */,
@@ -363,6 +371,8 @@
 				0F64567274B2080CE09AA90E /* AppConfig.swift in Sources */,
 				83538258C3A3D33F099C3ACC /* AppIdentity.swift in Sources */,
 				4BADDF967D945F6AB2B33B0E /* AppModel.swift in Sources */,
+				2AE219C5B5D5572A75D888DD /* BackgroundKeepAlive.swift in Sources */,
+				A1B2C3D4E5F60718293A4B5D /* TelegramProxy.swift in Sources */,
 				023ADA40CD89234818E99239 /* Design.swift in Sources */,
 				E0EE2DCA508178446AD754E6 /* EngineArgs.swift in Sources */,
 				EAE64E0701D241699D215F84 /* EngineRunner.swift in Sources */,
@@ -394,6 +404,8 @@
 				CB63231350A12EFF57F098E5 /* AppConfig.swift in Sources */,
 				4BDB7CDDC14625CC7DD1BF78 /* AppIdentity.swift in Sources */,
 				0C3A30FF5ACA96E10FB5D3C1 /* AppModel.swift in Sources */,
+				58F8A78C1D06A5BC86A426E1 /* BackgroundKeepAlive.swift in Sources */,
+				A1B2C3D4E5F60718293A4B5E /* TelegramProxy.swift in Sources */,
 				A1776FFDE8C66C12904882AA /* Design.swift in Sources */,
 				D33F6DA19738A8F8626A715A /* EngineArgs.swift in Sources */,
 				826CA3B970EB4FF2FCA27C4A /* EngineRunner.swift in Sources */,

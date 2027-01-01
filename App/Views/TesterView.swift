@@ -45,7 +45,7 @@ struct TesterView: View {
                         .listRowInsets(EdgeInsets())
                     }
                 } footer: {
-                    Text("Каждая стратегия запускается локально. Этап A — TLS 1.3 и HTTP для YouTube, Google, Discord и Telegram. Этап B — загрузка \(TesterTuning.quickStageBRequestBytes / 1_048_576) МБ (быстрый) или \(TesterTuning.fullStageBRequestBytes / 1_048_576) МБ (полный) с googlevideo.com: TTFB, скорость после 512 КБ (порог \(TesterTuning.minPost512Mbps) Мбит/с), зависания >2 с и сбросы. Этап C — параллельные потоки (быстрый: \(TesterTuning.quickConcurrency), полный: \(TesterTuning.fullConcurrency)): срезы по 512 КБ и одно превью ytimg.com. Telegram и цели этапа A, недоступные даже без обхода, фиксируются как диагностические и не блокируют выбор, если остальные проверки прошли. Быстрый режим проверяет избранные стратегии, полный — все. Обход на время проверки выключается и включается обратно. Проверку стоит повторить отдельно на Wi-Fi и на мобильном интернете.")
+                    Text("Каждая стратегия запускается локально. Этап A — TLS 1.3 и HTTP для YouTube, Google, Discord и Telegram. Этап B — всегда загрузка \(TesterTuning.stageBRequestBytes / 1_048_576) МБ (Range: bytes=0-\(TesterTuning.stageBRequestBytes - 1)) с googlevideo.com: TTFB, устойчивая скорость (включая участок после 512 КБ, порог \(TesterTuning.minPost512Mbps) Мбит/с), зависания >\(Int(TesterTuning.stallTimeout)) с и сбросы. Этап C — всегда \(TesterTuning.stageCConcurrency) параллельных запросов: \(TesterTuning.stageCGooglevideoStreams) срезов по \(TesterTuning.stageCSliceBytes / 1024) КБ с googlevideo.com, превью ytimg.com и аватар ggpht.com. Telegram и цели этапа A, недоступные даже без обхода, фиксируются как диагностические и не блокируют выбор, если остальные проверки прошли. Быстрый режим проверяет избранные стратегии, полный — все. Обход на время проверки выключается и включается обратно. Проверку стоит повторить отдельно на Wi-Fi и на мобильном интернете.")
                 }
 
                 if let baseline = tester.baseline {
@@ -174,7 +174,7 @@ private struct ResultRow: View {
         if b.status == 0 && b.bytes == 0 && b.ttfbMs == 0 && b.stalls == 0 && b.resets == 0 {
             return "B · не выполнен"
         }
-        var text = "B · TTFB \(b.ttfbMs) мс · \(formatMbps(b.post512Mbps)) Мбит/с (512КБ+) · \(formatBytes(b.bytes)) · завис. \(b.stalls)"
+        var text = "B · TTFB \(b.ttfbMs) мс · \(formatMbps(b.sustainedMbps)) Мбит/с ср. · \(formatMbps(b.post512Mbps)) Мбит/с 512КБ+ · \(formatBytes(b.bytes)) · завис. \(b.stalls)"
         if b.resets > 0 {
             text += " · сбр. \(b.resets)"
         }

@@ -27,13 +27,14 @@
 		<string>altstore</string>
 		<string>sidestore</string>
 		<string>sing-box</string>
+		<string>tg</string>
 	</array>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>LSSupportsOpeningDocumentsInPlace</key>
 	<true/>
 	<key>NSLocalNetworkUsageDescription</key>
-	<string>Zapret Lite запускает локальный прокси на 127.0.0.1 для sing-box.</string>
+	<string>Zapret Lite запускает локальные прокси на 127.0.0.1 для sing-box и Telegram.</string>
 	<key>UIApplicationSupportsIndirectInputEvents</key>
 	<true/>
 	<key>UIBackgroundModes</key>

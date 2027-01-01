@@ -53,7 +53,7 @@ struct ProxySetupView: View {
             } header: {
                 Text("3. Запуск")
             } footer: {
-                Text("Если iOS всё же выгрузит Zapret, перестанут работать только YouTube и Discord: остальной трафик идёт мимо прокси.")
+                Text("Если iOS всё же выгрузит Zapret, перестанут работать только YouTube и Discord: остальной трафик идёт мимо прокси. Telegram работает через встроенный tg-ws-proxy на том же устройстве: добавьте ссылку из карточки Telegram на главной, а WSS-соединения к web.telegram.org пойдут через этот же профиль sing-box.")
             }
 
             Section {

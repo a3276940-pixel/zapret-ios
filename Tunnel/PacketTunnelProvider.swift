@@ -18,6 +18,8 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
     private var interfaceIndex: UInt32 = 0
     private var ipv4Gateway: String?
     private var hasAttachedUplink = false
+    /// Physical uplink snapshot the running engine was launched with.
+    private var engineUplink: UplinkInterface?
     private var startedAt = Date()
     private var restarts = 0
     private var lastError: String?
@@ -36,12 +38,17 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
         interfaceIndex = 0
         ipv4Gateway = nil
         hasAttachedUplink = false
+        engineUplink = nil
         if let uplink = PacketTunnelProvider.currentUplink() {
             network = uplink.kind
             interfaceName = uplink.name
             interfaceIndex = uplink.index
             ipv4Gateway = uplink.ipv4Gateway
             hasAttachedUplink = true
+            // Bind outbound engine sockets to the physical uplink before the
+            // engine starts, even before the path monitor's first callback.
+            zdpi_set_bound_interface(uplink.index)
+            zdpi_ipv6_invalidate()
         } else {
             network = .other
         }
@@ -77,6 +84,7 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
         Log.write("stop: reason=\(reason.rawValue)")
         pendingNetworkChange?.cancel()
         pendingNetworkChange = nil
+        engineUplink = nil
         pathMonitor?.cancel()
         pathMonitor = nil
         listsTimer?.cancel()
@@ -149,6 +157,12 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
     /// - Parameter ports: candidate ports. On first start any free port from the
     ///   range is fine; on restart tun2socks is already bound to `enginePort`.
     private func startEngine(ports: [Int] = Array(EngineArgs.tunnelPortRange)) throws {
+        // Re-apply the physical-interface binding on every launch so outbound
+        // engine sockets can never loop back into a utun/VPN tunnel.
+        if interfaceIndex != 0 {
+            zdpi_set_bound_interface(interfaceIndex)
+        }
+        zdpi_ipv6_invalidate()
         let strategy = StrategyCatalog.strategy(id: config.strategyID(for: network), config: config)
         let files = ListStore.prepareEngineFiles(config: config)
         var lastFailure: Error?
@@ -159,6 +173,7 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
                 enginePort = port
                 activeStrategyID = strategy.id
                 lastError = nil
+                engineUplink = uplinkSnapshot()
                 Log.write("engine: strategy=\(strategy.id) network=\(network.rawValue) port=\(port)")
                 if config.verboseLog { Log.write("engine args: " + args.joined(separator: " ")) }
                 return
@@ -290,8 +305,8 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
     private func handlePath(_ path: Network.NWPath) {
         guard path.status == .satisfied else { return }
         // Ignore paths that expose only a tunnel/virtual interface (our own
-        // utun, sing-box utun7/utun8, ipsec, lo0). Never map them to .other
-        // and never restart the engine for them.
+        // utun, sing-box utun7/utun8, ipsec, lo0, bridge, ...). Never map them
+        // to .other and never restart the engine for them.
         guard let selection = NetworkPathSelector.select(from: path) else { return }
 
         let oldKind = network
@@ -299,44 +314,69 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
         let oldIndex = interfaceIndex
         let oldGateway = ipv4Gateway
 
+        if !hasAttachedUplink {
+            // First physical selection: bind it for new sockets and update
+            // the strategy/UI state. Do not restart a running engine unless
+            // its launched strategy was chosen for a different kind.
+            hasAttachedUplink = true
+            network = selection.kind
+            interfaceName = selection.name
+            interfaceIndex = selection.index
+            ipv4Gateway = selection.ipv4Gateway
+            zdpi_set_bound_interface(selection.index)
+            zdpi_ipv6_invalidate()
+            let strategyMismatch = config.strategyID(for: oldKind)
+                != config.strategyID(for: selection.kind)
+            if strategyMismatch {
+                Log.write("network changed: \(oldKind.rawValue) → \(selection.kind.rawValue), iface=\(selection.name)")
+                scheduleEngineRestart(reason: "network \(selection.kind.rawValue)")
+            } else {
+                engineUplink = uplinkSnapshot()
+            }
+            return
+        }
+
         let identityChanged = selection.name != oldName || selection.index != oldIndex
         let kindChanged = selection.kind != oldKind
         let realKindChanged = kindChanged && oldKind != .other
         // Ignore nil gateway (route hidden while a VPN owns the default
         // route); only a known gateway changing to another known gateway is
-        // a real network change.
+        // a real physical/route change.
         let gatewayChanged = oldGateway != nil
             && selection.ipv4Gateway != nil
             && oldGateway != selection.ipv4Gateway
 
-        let firstSelection = !hasAttachedUplink
-        hasAttachedUplink = true
-        network = selection.kind
-        interfaceName = selection.name
-        interfaceIndex = selection.index
-        if let gateway = selection.ipv4Gateway, gateway != ipv4Gateway {
+        // Keep binding and state current for new sockets immediately.
+        if identityChanged {
+            interfaceName = selection.name
+            interfaceIndex = selection.index
+            ipv4Gateway = selection.ipv4Gateway
+            zdpi_set_bound_interface(selection.index)
+        } else if let gateway = selection.ipv4Gateway, gateway != ipv4Gateway {
             ipv4Gateway = gateway
         }
+        if selection.kind != network { network = selection.kind }
         // Let the C IPv6 route detector refresh after a physical path change.
         zdpi_ipv6_invalidate()
 
-        if firstSelection {
-            // startTunnel already resolved the uplink before launching the
-            // engine, so the first path notification normally matches what is
-            // running. Do not restart just because a utun came up or the
-            // gateway became visible; only correct a launch choice that would
-            // use the wrong per-network strategy (unknown/wifi -> cellular).
-            let strategyMismatch = realKindChanged
-                || (oldKind == .other && selection.kind == .cellular
-                    && config.separateCellularProfile)
-            if strategyMismatch {
-                Log.write("network changed: \(oldKind.rawValue) → \(selection.kind.rawValue), iface=\(selection.name)")
-                scheduleEngineRestart(reason: "network \(selection.kind.rawValue)")
+        // Restart only for a real physical interface or IPv4 route change.
+        guard identityChanged || gatewayChanged else {
+            // A newly visible gateway is useful state, not a restart reason.
+            if oldGateway == nil, let gateway = ipv4Gateway {
+                engineUplink = uplinkSnapshot()
+                Log.write("network: gateway \(gateway) via \(selection.name)")
             }
             return
         }
 
-        guard identityChanged || realKindChanged || gatewayChanged else { return }
+        // Ignore a flap that already returned to what the engine is using.
+        if let running = engineUplink,
+           let current = uplinkSnapshot(),
+           !current.physicalRouteDiffers(from: running) {
+            pendingNetworkChange?.cancel()
+            pendingNetworkChange = nil
+            return
+        }
 
         var parts: [String] = []
         if realKindChanged {
@@ -358,38 +398,40 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
         let reason: String
         if identityChanged {
             reason = "interface \(selection.name)"
-        } else if realKindChanged {
-            reason = "network \(selection.kind.rawValue)"
         } else {
             reason = "gateway \(selection.ipv4Gateway ?? "—")"
         }
         scheduleEngineRestart(reason: reason)
     }
 
+    private func uplinkSnapshot() -> UplinkInterface? {
+        guard interfaceIndex != 0, let name = interfaceName else { return nil }
+        return UplinkInterface(kind: network, index: interfaceIndex,
+                               name: name, ipv4Gateway: ipv4Gateway)
+    }
+
     private func scheduleEngineRestart(reason: String) {
         pendingNetworkChange?.cancel()
         let work = DispatchWorkItem { [weak self] in
             guard let self else { return }
+            // Path may have flapped back while waiting; only restart when the
+            // physical uplink the running engine uses really differs.
+            if let running = self.engineUplink,
+               let current = self.uplinkSnapshot(),
+               !current.physicalRouteDiffers(from: running) {
+                return
+            }
             // Restart on a real physical/gateway change: the per-IP strategy
             // cache learned on another network (other DPI) is not valid here.
             self.restartEngine(reason: reason)
         }
         pendingNetworkChange = work
-        controlQueue.asyncAfter(deadline: .now() + 1.5, execute: work)
+        // 600 ms debounce: coalesce bursty NWPathMonitor updates.
+        controlQueue.asyncAfter(deadline: .now() + .milliseconds(600), execute: work)
     }
 
     static func currentUplink() -> UplinkInterface? {
-        let monitor = Network.NWPathMonitor()
-        let sem = DispatchSemaphore(value: 0)
-        var result: UplinkInterface?
-        monitor.pathUpdateHandler = { path in
-            result = NetworkPathSelector.select(from: path)
-            sem.signal()
-        }
-        monitor.start(queue: DispatchQueue(label: "zapret.path.once"))
-        _ = sem.wait(timeout: .now() + 1)
-        monitor.cancel()
-        return result
+        NetworkPathSelector.currentUplink()
     }
 
     static func currentNetworkKind() -> NetworkKind {

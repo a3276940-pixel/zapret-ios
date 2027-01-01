@@ -119,11 +119,18 @@ static int zdpi_is_virtual_interface(const char *name)
     return 0;
 }
 
+/* Defined below with the rest of the physical-uplink helpers. */
+static int zdpi_is_physical_interface(const char *name);
+
 void zdpi_set_bound_interface(unsigned int ifindex)
 {
     if (ifindex != 0) {
         char name[IFNAMSIZ];
-        if (!if_indextoname(ifindex, name) || zdpi_is_virtual_interface(name)) {
+        /* Accept only real physical uplinks (en0, pdp_ip0 and the broad
+         * physical families). A virtual/tunnel index (utun, ipsec, lo,
+         * bridge, ...) is ignored so the previous physical binding stays. */
+        if (!if_indextoname(ifindex, name) ||
+                !zdpi_is_physical_interface(name)) {
             return;
         }
     }
@@ -135,19 +142,30 @@ unsigned int zdpi_bound_interface(void)
     return zdpi_bound_ifindex;
 }
 
-/* Called by the patched remote_sock() for each outgoing TCP/UDP socket. */
+/* Called by the patched remote_sock() for each outgoing TCP/UDP socket,
+ * after nb_socket() and before socket_mod()/bind()/connect(). */
 void zdpi_prepare_socket(int fd, int family)
 {
     unsigned int idx = zdpi_bound_ifindex;
-    if (!idx) {
+    char name[IFNAMSIZ];
+
+    if (fd < 0 || idx == 0) {
+        return;
+    }
+    /* Re-check on every socket: interface indices can be reused after a
+     * tunnel disappears; never scope an outbound socket to a virtual one. */
+    if (!if_indextoname(idx, name) || !zdpi_is_physical_interface(name)) {
         return;
     }
     /* XNU stores one bound interface per PCB, so IPV6_BOUND_IF also scopes
-     * v4-mapped traffic of dual-stack sockets. Try both, ignore errors. */
+     * v4-mapped IPv4 traffic of dual-stack (AF_INET6) sockets. IP_BOUND_IF
+     * covers plain AF_INET sockets; try both and ignore errors. */
     if (family == AF_INET6) {
-        setsockopt(fd, IPPROTO_IPV6, IPV6_BOUND_IF, &idx, sizeof(idx));
+        setsockopt(fd, IPPROTO_IPV6, IPV6_BOUND_IF,
+            (const void *)&idx, sizeof(idx));
     }
-    setsockopt(fd, IPPROTO_IP, IP_BOUND_IF, &idx, sizeof(idx));
+    setsockopt(fd, IPPROTO_IP, IP_BOUND_IF,
+        (const void *)&idx, sizeof(idx));
 }
 
 /* ---- IPv6 uplink detection ------------------------------------------- */
@@ -188,9 +206,10 @@ static int zdpi_ipv6_is_zero(const struct in6_addr *addr)
     return 1;
 }
 
-/* Accept global unicast (2000::/3) and ULA (fc00::/7) only. Reject
- * unspecified/loopback, link-local (fe80::/10), site-local (fec0::/10),
- * multicast and IPv4-mapped addresses. */
+/* Accept global unicast 2000::/3 and ULA fc00::/7 only. Reject
+ * unspecified, loopback (::1), link-local (fe80::/10), site-local
+ * (fec0::/10), multicast (ff00::/8), IPv4-mapped and any other reserved
+ * prefix. Called only for addresses on physical interfaces (below). */
 static int zdpi_ipv6_addr_usable(const struct in6_addr *addr)
 {
     const unsigned char *b = addr->s6_addr;
@@ -212,7 +231,11 @@ static int zdpi_ipv6_addr_usable(const struct in6_addr *addr)
     return 0;
 }
 
-static int zdpi_interface_has_usable_ipv6(const char *name)
+/* getifaddrs() scan for a usable IPv6 address. When only_name is non-NULL,
+ * only that interface is considered; otherwise every interface is scanned.
+ * Virtual/tunnel/loopback names are always skipped via
+ * zdpi_is_physical_interface(); the address filter is zdpi_ipv6_addr_usable(). */
+static int zdpi_scan_usable_ipv6(const char *only_name)
 {
     struct ifaddrs *ifap = NULL, *ifa;
     int found = 0;
@@ -224,7 +247,7 @@ static int zdpi_interface_has_usable_ipv6(const char *name)
         if (!ifa->ifa_name || !ifa->ifa_addr) {
             continue;
         }
-        if (strcmp(ifa->ifa_name, name) != 0) {
+        if (only_name && strcmp(ifa->ifa_name, only_name) != 0) {
             continue;
         }
         if (ifa->ifa_addr->sa_family != AF_INET6) {
@@ -246,6 +269,14 @@ static int zdpi_interface_has_usable_ipv6(const char *name)
     }
     freeifaddrs(ifap);
     return found;
+}
+
+static int zdpi_interface_has_usable_ipv6(const char *name)
+{
+    if (!name || !name[0]) {
+        return 0;
+    }
+    return zdpi_scan_usable_ipv6(name);
 }
 
 #if defined(__APPLE__)
@@ -427,6 +458,15 @@ static int zdpi_linux_default_route_via_physical(void)
 
 static int zdpi_detect_ipv6_available(void)
 {
+    /* Explicit getifaddrs() gate: a global unicast (2000::/3) or ULA
+     * (fc00::/7) address must be present on a real physical interface
+     * (en0, pdp_ip0 or the broad physical families). utun/ipsec/lo/bridge/tap/tun/
+     * ppp/awdl/... virtual interfaces, loopback, link-local, site-local,
+     * multicast and unspecified addresses never qualify. Then require an
+     * IPv6 default route (::/0) via a physical interface as well. */
+    if (!zdpi_scan_usable_ipv6(NULL)) {
+        return 0;
+    }
 #if defined(__APPLE__)
     return zdpi_darwin_default_route_via_physical();
 #elif defined(__linux__)

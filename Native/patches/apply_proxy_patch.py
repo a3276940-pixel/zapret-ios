@@ -12,9 +12,11 @@ Changes:
      physical IPv6 uplink exists (zdpi_ipv6_available()); otherwise force
      AF_INET so SOCKS5 domain requests resolve A records only. AI_ADDRCONFIG
      and no-resolve (AI_NUMERICHOST) behavior are preserved.
-  3. s5_get_addr(S_ATP_I6): reject raw IPv6 targets with -S_ER_HOST (SOCKS5
-     REP 0x04) and a clear log message when params.ipv6 is off or no usable
-     physical IPv6 route exists.
+  3. s5_get_addr(S_ATP_I6): reject raw IPv6 targets with -S_ER_ATP
+     (SOCKS5 REP 0x08, "Address type not supported", RFC 1928) and a clear
+     log message when params.ipv6 is off or no usable physical IPv6 route
+     exists. resp_s5_error() sends -s5e as the reply code, so the client gets
+     REP 0x08 instead of 0x01/0x04 and can fall back cleanly.
   4. remote_sock(): defense in depth; refuse to dial a raw IPv6 target when
      IPv6 is unavailable (IPv4-mapped addresses are still allowed because the
      default bind address is the IPv6 wildcard and carries IPv4 traffic).
@@ -44,6 +46,26 @@ I6_OLD = """        case S_ATP_I6:
 """
 
 I6_NEW = """        case S_ATP_I6:
+            /* Reject raw IPv6 targets (ATYP 0x04) when IPv6 is disabled or no
+             * usable physical IPv6 uplink exists. Reply with SOCKS5 REP 0x08
+             * \"Address type not supported\" (RFC 1928), not REP 0x01/0x04. */
+            if (!params.ipv6 || !zdpi_ipv6_available()) {
+                union sockaddr_u target6 = {0};
+                target6.in6.sin6_family = AF_INET6;
+                target6.in6.sin6_addr = r->dst.i6.ip;
+                LOG(LOG_E, "ss: ipv6 unavailable, rejecting [%s] (ATYP 0x04, REP 0x08)\\n",
+                    straddr(target6).s);
+                return -S_ER_ATP;
+            }
+            else {
+                addr->in6.sin6_family = AF_INET6;
+                addr->in6.sin6_addr = r->dst.i6.ip;
+            }
+"""
+
+# Previous revision of this script used REP 0x04 (-S_ER_HOST) here. Keep the
+# upgrade path idempotent so an already-patched build tree is fixed in place.
+I6_LEGACY_NEW = """        case S_ATP_I6:
             /* Reject raw IPv6 targets when no usable physical IPv6 uplink
              * exists. Reply with SOCKS5 REP 0x04 (host unreachable) instead
              * of the generic ATYP / general failure codes. */
@@ -113,12 +135,16 @@ def main() -> None:
         else:
             fail("resolve() family selection pattern not found (unsupported vendor version?)")
 
-    # 3. s5_get_addr(): reject raw IPv6 cleanly with -S_ER_HOST when unavailable.
+    # 3. s5_get_addr(): reject raw IPv6 cleanly with -S_ER_ATP (REP 0x08).
     if I6_NEW not in text:
         if I6_OLD in text:
             require_once(text, I6_OLD, "s5_get_addr S_ATP_I6 block")
             text = text.replace(I6_OLD, I6_NEW, 1)
             changed.append("s5_get_addr")
+        elif I6_LEGACY_NEW in text:
+            require_once(text, I6_LEGACY_NEW, "legacy s5_get_addr S_ATP_I6 patch")
+            text = text.replace(I6_LEGACY_NEW, I6_NEW, 1)
+            changed.append("s5_get_addr(upgrade)")
         else:
             fail("s5_get_addr S_ATP_I6 block pattern not found (unsupported vendor version?)")
 
@@ -139,9 +165,12 @@ def main() -> None:
          'no-resolve behavior changed'),
         (I6_NEW in text, 's5_get_addr S_ATP_I6 patch missing'),
         (I6_OLD not in text, 'old S_ATP_I6 block still present'),
+        (I6_LEGACY_NEW not in text, 'legacy S_ER_HOST raw IPv6 patch still present'),
         (SOCK_GUARD in text, 'remote_sock IPv6 guard missing'),
-        ('return -S_ER_HOST;' in I6_NEW,
-         'raw IPv6 reject code is not S_ER_HOST'),
+        ('return -S_ER_ATP;' in I6_NEW,
+         'raw IPv6 reject code is not S_ER_ATP (REP 0x08)'),
+        ('return -S_ER_HOST;' not in I6_NEW,
+         'raw IPv6 must not be rejected with S_ER_HOST (REP 0x04)'),
     ]
     for ok, message in checks:
         if not ok:

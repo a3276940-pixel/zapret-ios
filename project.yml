@@ -61,9 +61,9 @@ targets:
           - UIInterfaceOrientationLandscapeLeft
           - UIInterfaceOrientationLandscapeRight
         ITSAppUsesNonExemptEncryption: false
-        LSApplicationQueriesSchemes: [altstore, sidestore, sing-box]
+        LSApplicationQueriesSchemes: [altstore, sidestore, sing-box, tg]
         UIBackgroundModes: [audio]
-        NSLocalNetworkUsageDescription: "Подбор стратегии запускает локальный прокси на 127.0.0.1."
+        NSLocalNetworkUsageDescription: "Подбор стратегии и локальный прокси Telegram запускают серверы на 127.0.0.1."
     entitlements:
       path: App/Zapret.entitlements
       properties:
@@ -150,11 +150,11 @@ targets:
           - UIInterfaceOrientationLandscapeLeft
           - UIInterfaceOrientationLandscapeRight
         ITSAppUsesNonExemptEncryption: false
-        LSApplicationQueriesSchemes: [altstore, sidestore, sing-box]
+        LSApplicationQueriesSchemes: [altstore, sidestore, sing-box, tg]
         UIBackgroundModes: [audio]
         UIFileSharingEnabled: true
         LSSupportsOpeningDocumentsInPlace: true
-        NSLocalNetworkUsageDescription: "Zapret Lite запускает локальный прокси на 127.0.0.1 для sing-box."
+        NSLocalNetworkUsageDescription: "Zapret Lite запускает локальные прокси на 127.0.0.1 для sing-box и Telegram."
 
 schemes:
   Zapret:

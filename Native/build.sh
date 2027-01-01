@@ -56,7 +56,10 @@ perl -0pi -e 's/\n    #define DAEMON\n/\n    #ifndef ZDPI_EMBED\n    #define DAE
 patch_check main.c "ZDPI_EMBED"
 
 # 5. Hook for outgoing sockets: bind them to the physical interface so that
-#    in proxy mode the engine's own traffic bypasses a third-party VPN client.
+#    in proxy mode the engine's own traffic bypasses a third-party VPN client
+#    (IP_BOUND_IF / IPV6_BOUND_IF). Injected in remote_sock() right after
+#    nb_socket(), before socket_mod()/bind()/connect(), so it covers both TCP
+#    connections and UDP associate sockets.
 perl -0pi -e 's/static inline int nb_socket\(int domain, int type\)/void zdpi_prepare_socket(int fd, int family);
 
 static inline int nb_socket(int domain, int type)/' proxy.c
@@ -67,13 +70,16 @@ patch_check proxy.c "zdpi_prepare_socket(sfd, dst->sa.sa_family);"
 cp "$ROOT/Native/src/zdpi.c" "$ROOT/Native/include/zdpi.h" .
 
 # 6. IPv6/dual-stack safety for the embedded engine: AF_INET-only resolve()
-#    when no physical IPv6 uplink exists, clean SOCKS5 REP 0x04 rejection of
-#    raw IPv6 targets, and a remote_sock() safeguard. Applied to the copied
-#    proxy.c by a tracked, idempotent script (Vendor/byedpi is a submodule).
+#    when no physical IPv6 uplink exists, RFC 1928 REP 0x08 (Address type not
+#    supported) rejection of raw IPv6 targets, and a remote_sock() safeguard.
+#    Applied to the copied proxy.c by a tracked, idempotent script
+#    (Vendor/byedpi is a submodule).
 python3 "$ROOT/Native/patches/apply_proxy_patch.py" proxy.c
 patch_check proxy.c '#include "zdpi.h"'
 patch_check proxy.c "hints.ai_family = (params.ipv6 && zdpi_ipv6_available())"
 patch_check proxy.c "ss: ipv6 unavailable, rejecting"
+patch_check proxy.c "ATYP 0x04, REP 0x08"
+patch_check proxy.c "return -S_ER_ATP;"
 patch_check proxy.c "refusing raw ipv6 target"
 
 echo "==> Compiling byedpi"

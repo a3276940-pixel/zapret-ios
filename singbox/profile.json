@@ -1,17 +1,17 @@
 {
   "dns": {
-    "final": "remote",
+    "final": "dns-remote",
+    "independent_cache": true,
     "servers": [
       {
-        "domain_resolver": "bootstrap",
+        "path": "/dns-query",
         "server": "9.9.9.9",
-        "tag": "remote",
+        "tag": "dns-remote",
         "type": "https"
       },
       {
-        "server": "9.9.9.9",
-        "tag": "bootstrap",
-        "type": "udp"
+        "tag": "dns-local",
+        "type": "local"
       }
     ],
     "strategy": "ipv4_only"
@@ -22,6 +22,8 @@
         "172.19.0.1/30"
       ],
       "auto_route": true,
+      "mtu": 1400,
+      "stack": "system",
       "strict_route": false,
       "tag": "tun-in",
       "type": "tun"
@@ -36,10 +38,6 @@
       "type": "direct"
     },
     {
-      "tag": "block",
-      "type": "block"
-    },
-    {
       "server": "127.0.0.1",
       "server_port": 10920,
       "tag": "zapret",
@@ -49,6 +47,7 @@
   ],
   "route": {
     "auto_detect_interface": true,
+    "default_domain_resolver": "dns-local",
     "final": "direct",
     "rule_set": [
       {
@@ -62,10 +61,6 @@
     ],
     "rules": [
       {
-        "ip_version": 6,
-        "outbound": "block"
-      },
-      {
         "action": "sniff"
       },
       {
@@ -73,12 +68,19 @@
         "protocol": "dns"
       },
       {
-        "outbound": "block",
+        "action": "reject",
+        "ip_version": 6,
+        "method": "drop"
+      },
+      {
+        "action": "reject",
+        "method": "drop",
         "protocol": "quic"
       },
       {
+        "action": "reject",
+        "method": "drop",
         "network": "udp",
-        "outbound": "block",
         "port": 443
       },
       {

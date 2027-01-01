@@ -34,17 +34,38 @@ int zdpi_is_running(void);
  * (IP_BOUND_IF / IPV6_BOUND_IF). 0 disables binding. Takes effect for new
  * connections immediately, no restart needed. Used in proxy mode so traffic
  * of the engine is not captured again by a third-party VPN app.
+ *
+ * Only physical uplink indices are accepted (en0, pdp_ip0 and the broad
+ * physical families). Virtual/tunnel indices such as utun, ipsec, lo, bridge,
+ * tap*, tun*, ppp*, awdl* and any other non-physical name are ignored,
+ * preserving the previous binding.
  */
 void zdpi_set_bound_interface(unsigned int ifindex);
 unsigned int zdpi_bound_interface(void);
 
 /*
+ * Apply the current physical-interface binding to a newly created outbound
+ * socket. Called by the patched remote_sock() for every outgoing TCP and UDP
+ * associate socket before socket_mod()/bind()/connect(). AF_INET6 sockets
+ * (including IPv4-mapped traffic on dual-stack sockets) get IPV6_BOUND_IF,
+ * and all sockets get IP_BOUND_IF. The interface index is re-validated as a
+ * real physical uplink; no virtual index is ever bound.
+ */
+void zdpi_prepare_socket(int fd, int family);
+
+/*
  * 1 when the device currently has a usable physical IPv6 uplink:
- * a real network interface (Wi-Fi `en*`, cellular `pdp_ip*`, wired/eth-like,
- * never utun/ipsec/lo/tap/tun/ppp/awdl/bridge/... virtual interfaces) that has
- * a non-link-local, non-loopback IPv6 address (global or ULA) AND an IPv6
- * default route (::/0) in the routing table. Thread safe; the result is cached
- * for at most 1 second so resolve() does not query the kernel per connection.
+ * a real physical interface (Wi-Fi `en`, cellular `pdp_ip`, wired/eth-like,
+ * never utun/ipsec/lo/tap/tun/ppp/awdl/bridge/... virtual interfaces) that,
+ * per getifaddrs(), has a usable IPv6 address AND an IPv6 default route (::/0)
+ * in the routing table via a physical interface. Thread safe; the result is
+ * cached for at most 1 second so resolve() does not query the kernel per
+ * connection.
+ *
+ * Usable address: global unicast 2000::/3 or ULA fc00::/7 only. Rejected:
+ * unspecified (::), loopback (::1), link-local (fe80::/10), site-local
+ * (fec0::/10), multicast (ff00::/8), IPv4-mapped (::ffff:0:0/96) and any
+ * address not assigned to a physical interface.
  */
 int zdpi_ipv6_available(void);
 

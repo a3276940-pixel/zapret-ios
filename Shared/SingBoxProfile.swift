@@ -19,14 +19,19 @@ enum SingBoxProfile {
     static let rootDomains = [
         "googlevideo.com",
         "youtube.com",
-        "googleapis.com",
-        "gstatic.com",
+        "youtu.be",
         "ytimg.com",
         "ggpht.com",
-        "youtu.be",
+        "googleapis.com",
+        "gstatic.com",
+        "googleusercontent.com",
         "discord.com",
         "discordapp.com",
+        "discordapp.net",
         "discord.gg",
+        "discord.media",
+        "telegram.org",
+        "t.me",
     ]
 
     /// `sing-box://import-remote-profile?url=…#name` — opens sing-box and adds an auto-updating profile.
@@ -106,13 +111,15 @@ enum SingBoxProfile {
         return out
     }
 
-    /// Builds the DNS servers for the selected preset. DoH servers resolve
-    /// through a plain-UDP bootstrap server pointing at the same IP.
+    /// Builds the typed sing-box 1.12 DNS servers for the selected preset.
+    /// Every preset exposes both `dns-remote` (the resolver used for traffic)
+    /// and `dns-local` (used as `route.default_domain_resolver`).
     private static func dnsServers(for dns: DNSPreset) -> [[String: Any]] {
+        let local: [String: Any] = ["type": "local", "tag": "dns-local"]
         func doh(_ server: String) -> [[String: Any]] {
             [
-                ["type": "https", "tag": "remote", "server": server, "domain_resolver": "bootstrap"],
-                ["type": "udp", "tag": "bootstrap", "server": server],
+                ["type": "https", "tag": "dns-remote", "server": server, "path": "/dns-query"],
+                local,
             ]
         }
         switch dns {
@@ -120,23 +127,30 @@ enum SingBoxProfile {
         case .googleDoH: return doh("8.8.8.8")
         case .quad9DoH: return doh("9.9.9.9")
         case .adguardDoH: return doh("94.140.14.14")
-        case .cloudflarePlain: return [["type": "udp", "tag": "remote", "server": "1.1.1.1"]]
-        case .system: return [["type": "local", "tag": "remote"]]
+        case .cloudflarePlain:
+            return [
+                ["type": "udp", "tag": "dns-remote", "server": "1.1.1.1"],
+                local,
+            ]
+        case .system:
+            return [
+                ["type": "local", "tag": "dns-remote"],
+                local,
+            ]
         }
     }
 
     static func make(port: Int, dns: DNSPreset, ruleSet: [String: Any]) -> Data {
         let outbounds: [[String: Any]] = [
             ["type": "direct", "tag": "direct"],
-            ["type": "block", "tag": "block"],
             ["type": "socks", "tag": "zapret", "server": "127.0.0.1", "server_port": port, "version": "5"],
         ]
         let rules: [[String: Any]] = [
-            ["ip_version": 6, "outbound": "block"],
             ["action": "sniff"],
             ["protocol": "dns", "action": "hijack-dns"],
-            ["protocol": "quic", "outbound": "block"],
-            ["network": "udp", "port": 443, "outbound": "block"],
+            ["ip_version": 6, "action": "reject", "method": "drop"],
+            ["protocol": "quic", "action": "reject", "method": "drop"],
+            ["network": "udp", "port": 443, "action": "reject", "method": "drop"],
             ["ip_is_private": true, "outbound": "direct"],
             ["rule_set": ["zapret-domains"], "outbound": "zapret"],
             ["network": "udp", "port_range": ["50000:50100", "19294:19344"], "outbound": "zapret"],
@@ -145,21 +159,25 @@ enum SingBoxProfile {
             "log": ["level": "warn"],
             "dns": [
                 "servers": dnsServers(for: dns),
-                "final": "remote",
+                "final": "dns-remote",
                 "strategy": "ipv4_only",
+                "independent_cache": true,
             ],
             "inbounds": [[
                 "type": "tun",
                 "tag": "tun-in",
                 "address": ["172.19.0.1/30"],
+                "mtu": 1400,
                 "auto_route": true,
                 "strict_route": false,
+                "stack": "system",
             ]],
             "outbounds": outbounds,
             "route": [
                 "rules": rules,
                 "rule_set": [ruleSet],
                 "final": "direct",
+                "default_domain_resolver": "dns-local",
                 "auto_detect_interface": true,
             ],
         ]

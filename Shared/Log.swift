@@ -13,8 +13,8 @@ enum Log {
     }()
 
     static func write(_ message: String, to url: URL = Paths.tunnelLog) {
-        let line = "\(formatter.string(from: Date())) \(message)\n"
         queue.async {
+            let line = "\(formatter.string(from: Date())) \(message)\n"
             rotateIfNeeded(url)
             guard let data = line.data(using: .utf8) else { return }
             if let handle = try? FileHandle(forWritingTo: url) {

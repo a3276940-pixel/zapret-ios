@@ -1,6 +1,7 @@
 import Foundation
 import NetworkExtension
 import SwiftUI
+import UIKit
 
 struct HomeView: View {
     @Environment(AppModel.self) private var model
@@ -86,6 +87,8 @@ struct HomeView: View {
                     if model.mode == .vpn, let status = model.tunnel.tunnelStatus {
                         TrafficCard(status: status)
                     }
+
+                    TelegramCard()
 
                     Text("Всё работает на устройстве: трафик не уходит на сторонние серверы. Обход применяется только к доменам из списков zapret-discord-youtube.")
                         .font(.footnote)
@@ -260,6 +263,75 @@ private struct ProxyCard: View {
         .padding(18)
         .frame(maxWidth: .infinity, alignment: .leading)
         .glassCard()
+    }
+}
+
+private struct TelegramCard: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.openURL) private var openURL
+    @State private var copied = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            CardHeader(title: "Telegram", symbol: "paperplane.fill")
+            Text("Локальный MTProto→WebSocket прокси (tg-ws-proxy). Telegram подключается к 127.0.0.1, а поток уходит через WSS на web.telegram.org — домены Telegram уже в списках обхода и профиле sing-box.")
+                .font(.callout)
+                .foregroundStyle(.secondary)
+            status
+            if model.config.telegramProxyEnabled, let url = model.telegram.linkURL {
+                HStack {
+                    Button {
+                        openURL(url)
+                    } label: {
+                        Label("Открыть в Telegram", systemImage: "paperplane.fill")
+                    }
+                    .prominentButton()
+                    Button {
+                        UIPasteboard.general.string = model.telegram.link
+                        copied = true
+                    } label: {
+                        Text(copied ? "Скопировано" : "Скопировать ссылку")
+                    }
+                    .secondaryButton()
+                }
+            }
+        }
+        .padding(18)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .glassCard()
+    }
+
+    @ViewBuilder
+    private var status: some View {
+        if !model.config.telegramProxyEnabled {
+            Label("Выключен в настройках", systemImage: "minus.circle")
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+        } else {
+            switch model.telegram.state {
+            case .running:
+                HStack(spacing: 8) {
+                    StatusDot(color: .green)
+                    Text("Работает · 127.0.0.1:\(model.telegram.activePort ?? TelegramProxyController.defaultPort)")
+                }
+                .font(.footnote.monospaced())
+            case .starting:
+                HStack(spacing: 8) {
+                    ProgressView().controlSize(.small)
+                    Text("Запуск локального прокси Telegram…")
+                }
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+            case .failed(let message):
+                Label(message, systemImage: "exclamationmark.triangle.fill")
+                    .font(.footnote)
+                    .foregroundStyle(.orange)
+            case .stopped:
+                Text("Включится вместе с обходом. Добавьте ссылку в Telegram один раз — она сохранится между запусками.")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
+        }
     }
 }
 

@@ -17,6 +17,7 @@ final class AppModel {
 
     let tunnel = TunnelManager()
     let proxy = ProxyController()
+    let telegram = TelegramProxyController()
     let updates = UpdateChecker()
     let tester = StrategyTester()
 
@@ -81,16 +82,31 @@ final class AppModel {
 
     func turnOn() async {
         switch mode {
-        case .vpn: await tunnel.connect(config: config)
-        case .proxy: await proxy.start(config: config)
+        case .vpn:
+            await tunnel.connect(config: config)
+            guard tunnel.lastError == nil else { return }
+            await startTelegramIfNeeded()
+        case .proxy:
+            await proxy.start(config: config)
+            guard proxy.isRunning else { return }
+            await startTelegramIfNeeded()
         }
     }
 
     func turnOff() async {
+        telegram.stop()
         switch mode {
         case .vpn: await tunnel.disconnect()
         case .proxy: await proxy.stop()
         }
+    }
+
+    /// The local Telegram bridge follows the obfuscation engine. In VPN mode
+    /// the app owns the bridge itself, so it needs its own keep-alive; in proxy
+    /// mode ProxyController's keep-alive already covers the process.
+    private func startTelegramIfNeeded() async {
+        guard config.telegramProxyEnabled else { return }
+        await telegram.start(config: config, useKeepAlive: mode == .vpn)
     }
 
     // MARK: - Strategies
@@ -114,6 +130,9 @@ final class AppModel {
     func runTester(mode testMode: StrategyTester.Mode) async {
         let wasOn = isOn
         let runMode = mode
+        // The local Telegram listener must never stay up while the tester is
+        // stopping/starting engines on loopback ports.
+        telegram.stop()
         if wasOn {
             switch runMode {
             case .vpn: await tunnel.disconnectAndWait()
@@ -132,19 +151,39 @@ final class AppModel {
     private func configChanged(from old: AppConfig) {
         let modeChanged = old.mode != config.mode
         let onDemandChanged = old.onDemand != config.onDemand
+        let telegramChanged = old.telegramProxyEnabled != config.telegramProxyEnabled
+        let keepAliveChanged = old.keepAliveAudio != config.keepAliveAudio
+        var engineOld = old
+        engineOld.telegramProxyEnabled = config.telegramProxyEnabled
+        if mode == .vpn { engineOld.keepAliveAudio = config.keepAliveAudio }
+        let engineChanged = engineOld != config
         reloadTask?.cancel()
         reloadTask = Task { [weak self] in
             try? await Task.sleep(for: .milliseconds(600))
             guard !Task.isCancelled, let self else { return }
             if modeChanged {
                 // Switching modes: stop the engine of the previous mode.
+                self.telegram.stop()
                 if old.mode == .vpn { await self.tunnel.disconnect() } else { await self.proxy.stop() }
                 return
             }
             if onDemandChanged { await self.tunnel.applyOnDemand(config: self.config) }
-            switch self.mode {
-            case .vpn: await self.tunnel.reload()
-            case .proxy: await self.proxy.reload(config: self.config)
+            if telegramChanged {
+                if self.config.telegramProxyEnabled, self.isOn {
+                    await self.startTelegramIfNeeded()
+                } else {
+                    self.telegram.stop()
+                }
+            } else if keepAliveChanged, self.mode == .vpn, self.isOn, self.config.telegramProxyEnabled {
+                self.telegram.updateKeepAlive(useKeepAlive: true, audioEnabled: self.config.keepAliveAudio)
+            }
+            // Toggling only the Telegram bridge must not restart byedpi or
+            // the VPN tunnel (that would drop active connections and WSS links).
+            if engineChanged {
+                switch self.mode {
+                case .vpn: await self.tunnel.reload()
+                case .proxy: await self.proxy.reload(config: self.config)
+                }
             }
         }
     }

@@ -11,22 +11,65 @@ import Security
 /// Kept outside the @MainActor class so the nonisolated networking helpers can
 /// read them without actor hops.
 enum TesterTuning {
-    /// Stage B range size: light in quick mode, full spec in full mode.
-    static let quickStageBRequestBytes = 1 * 1024 * 1024
-    static let fullStageBRequestBytes = 3 * 1024 * 1024
-    static let quickConcurrency = 8
-    static let fullConcurrency = 12
-    /// Stage C batch = 512 KiB range streams + one small ytimg thumbnail.
-    static let quickGooglevideoStreams = 7
-    static let fullGooglevideoStreams = 11
-    static let thumbnailsPerBatch = 1
-    /// Stage C fetches distinct 512 KiB ranges from the same googlevideo URL.
+    /// Stage B always requests a 3 MiB range chunk (`Range: bytes=0-3145727`)
+    /// from the resolved googlevideo.com playback URL, in both quick and full
+    /// modes. 3 MiB is large enough to expose ISP throttling that starts after
+    /// the first few hundred KiB of sustained TLS payload.
+    static let stageBRequestBytes = 3 * 1024 * 1024
+
+    /// Stage C always launches 12 parallel requests in both modes so that ISP
+    /// connection-count throttling is measured identically in quick and full.
+    static let stageCConcurrency = 12
+    /// Stage C batch = 10 distinct 512 KiB googlevideo.com ranges +
+    /// 1 ytimg.com thumbnail + 1 ggpht.com (yt3.ggpht.com) avatar.
+    static let stageCGooglevideoStreams = 10
     static let stageCSliceBytes = 512 * 1024
+
     static let thumbnailMinBytes = 1024
     static let thumbnailMaxBytes = 256 * 1024
-    /// Hard byte caps for one Stage C batch (all requests stopped at these limits).
-    static let quickStageCMaxBytes = quickGooglevideoStreams * stageCSliceBytes + thumbnailMaxBytes
-    static let fullStageCMaxBytes = fullGooglevideoStreams * stageCSliceBytes + thumbnailMaxBytes
+    static let avatarMinBytes = 512
+    static let avatarMaxBytes = 256 * 1024
+
+    /// Lightweight image assets fetched alongside the googlevideo range streams
+    /// in Stage C. `urlTemplate` may contain `{videoID}`, replaced with the
+    /// resolved video's ID; entries with `requiresVideoID` are skipped when the
+    /// ID is empty. Keep `stageCGooglevideoStreams` + `stageCAssets.count` equal
+    /// to `stageCConcurrency` when changing this list.
+    struct StageCAssetTarget: Sendable {
+        let id: String
+        let urlTemplate: String
+        let minBytes: Int
+        let maxBytes: Int
+        let requiresVideoID: Bool
+
+        init(id: String, urlTemplate: String, minBytes: Int, maxBytes: Int,
+             requiresVideoID: Bool = false) {
+            self.id = id
+            self.urlTemplate = urlTemplate
+            self.minBytes = minBytes
+            self.maxBytes = maxBytes
+            self.requiresVideoID = requiresVideoID
+        }
+    }
+
+    /// ytimg.com thumbnail for the resolved video + a small, stable
+    /// yt3.ggpht.com channel avatar (verified HTTP 200 image/jpeg, ~7.8 KiB).
+    static let stageCAssets: [StageCAssetTarget] = [
+        StageCAssetTarget(
+            id: "thumb0",
+            urlTemplate: "https://i.ytimg.com/vi/{videoID}/hqdefault.jpg",
+            minBytes: thumbnailMinBytes,
+            maxBytes: thumbnailMaxBytes,
+            requiresVideoID: true
+        ),
+        StageCAssetTarget(
+            id: "ggpht0",
+            urlTemplate: "https://yt3.ggpht.com/iBfheG6Fm_Ull8TzHHWIGc6HZ0X7ZbcHDb2nZAg1mB0PbRNkDlcP8hi2NY2nf1eLuO_duW3O46WxenU=s88-c-k-c0x00ffffff-no-rj",
+            minBytes: avatarMinBytes,
+            maxBytes: avatarMaxBytes
+        ),
+    ]
+
     /// A gap between chunks longer than this fails the probe (seconds).
     static let stallTimeout: TimeInterval = 2.0
     /// Stage B fails when throughput after the first 512 KiB is below this (Mbps).
@@ -35,13 +78,10 @@ enum TesterTuning {
     /// nil = try the ordered fallback list starting with dQw4w9WgXcQ.
     static let resolverVideoIDOverride: String? = nil
 
-    static func stageBRequestBytes(full: Bool) -> Int {
-        full ? fullStageBRequestBytes : quickStageBRequestBytes
-    }
-
     static let stageARequestTimeout: TimeInterval = 6.0
     static let stageBRequestTimeout: TimeInterval = 10.0
-    static let stageBResourceTimeout: TimeInterval = 25.0
+    /// 3 MiB at the 1.5 Mbps eligibility floor needs ~17 s plus TTFB.
+    static let stageBResourceTimeout: TimeInterval = 35.0
     static let stageCRequestTimeout: TimeInterval = 10.0
     static let stageCResourceTimeout: TimeInterval = 20.0
     static let stageAMaxConnectionsPerHost = 2
@@ -50,13 +90,18 @@ enum TesterTuning {
     static let resolverRequestTimeout: TimeInterval = 8.0
     static let resolverResourceTimeout: TimeInterval = 12.0
     static let resolverDeadline: TimeInterval = 25.0
+    /// Direct resolution only runs once as a secondary fallback after proxy
+    /// resolution fails, with a shorter budget than the proxy path.
+    static let resolverDirectFallbackDeadline: TimeInterval = 10.0
 
-    /// Composite = (Stage B post-512 Mbps * 0.6 + Stage C aggregate Mbps * 0.4) * reliability.
+    /// Composite = (Stage B sustained Mbps * 0.6 + Stage C aggregate Mbps * 0.4) * reliability.
+    /// Stage B sustained is the slower of overall and post-512 KiB throughput,
+    /// so an initial burst cannot mask throttling later in the 3 MiB chunk.
     static let compositeStageBWeight: Double = 0.6
     static let compositeStageCWeight: Double = 0.4
     static let penaltyCoreAFailure: Double = 0.15
     static let penaltyTelegramFailure: Double = 0.03
-    static let penaltyStall: Double = 0.15
+    static let penaltyStall: Double = 0.25
     static let penaltyReset: Double = 0.15
     static let penaltyStageCFailure: Double = 0.08
     static let penaltyStageBFailure: Double = 0.05
@@ -372,49 +417,60 @@ private final class TesterProbeState: @unchecked Sendable {
             perform(action)
             return
         }
-        status = http.statusCode
-        contentRange = http.value(forHTTPHeaderField: "Content-Range")
-        let headerLength = http.value(forHTTPHeaderField: "Content-Length").flatMap { Int64($0) }
-        let expected = response.expectedContentLength
-        if let headerLength {
-            contentLength = headerLength
-        } else if expected > 0 {
-            contentLength = expected
-        } else {
-            contentLength = nil
-        }
-        headersTime = now
-        lastActivity = now
         let code = http.statusCode
         let isRangeRequest = spec.rangeStart != nil && spec.rangeLength != nil
         var rejectReason: String?
         if (300...399).contains(code) {
-            // Let URLSession follow redirects; the final response overwrites status.
-            allow = true
-        } else if code == 206 {
-            if let length = contentLength, length > Int64(spec.maxBytes) {
-                rejectReason = "размер \(length) больше лимита \(spec.maxBytes) байт"
-            } else {
-                allow = true
-            }
-        } else if code == 200 {
-            if isRangeRequest {
-                // A full-file 200 answer to a Range request would defeat the
-                // slice/pacing logic; reject it before downloading any body.
-                rejectReason = "HTTP 200 вместо 206"
-            } else if let length = contentLength, length > Int64(spec.maxBytes) {
-                rejectReason = "размер \(length) больше лимита \(spec.maxBytes) байт"
-            } else {
-                allow = true
-            }
-        } else {
+            // URLSession follows redirects through the task delegate callback
+            // below, so a 3xx arriving here has no usable Location. Never
+            // accept a redirect body and never arm the stall watchdog for it.
+            status = code
+            headersTime = now
+            lastActivity = now
             rejectReason = "HTTP \(code)"
-        }
-        if allow {
-            armStallTimerLocked(after: stallTimeout)
-        } else {
             let result = buildResultLocked(ok: false, error: rejectReason ?? "HTTP \(code)", at: now)
             action = finishLocked(result: result, cancelTask: true)
+        } else {
+            status = code
+            contentRange = http.value(forHTTPHeaderField: "Content-Range")
+            let headerLength = http.value(forHTTPHeaderField: "Content-Length").flatMap { Int64($0) }
+            let expected = response.expectedContentLength
+            if let headerLength {
+                contentLength = headerLength
+            } else if expected > 0 {
+                contentLength = expected
+            } else {
+                contentLength = nil
+            }
+            headersTime = now
+            lastActivity = now
+            if code == 206 {
+                if let length = contentLength, length > Int64(spec.maxBytes) {
+                    rejectReason = "размер \(length) больше лимита \(spec.maxBytes) байт"
+                } else {
+                    allow = true
+                }
+            } else if code == 200 {
+                if isRangeRequest {
+                    // A full-file 200 answer to a Range request would defeat the
+                    // slice/pacing logic; reject it before downloading any body.
+                    rejectReason = "HTTP 200 вместо 206"
+                } else if let length = contentLength, length > Int64(spec.maxBytes) {
+                    rejectReason = "размер \(length) больше лимита \(spec.maxBytes) байт"
+                } else {
+                    allow = true
+                }
+            } else {
+                rejectReason = "HTTP \(code)"
+            }
+            if allow {
+                // Watchdog starts at TTFB (final response headers); from here a
+                // >2 s gap without body bytes fails the probe.
+                armStallTimerLocked(after: stallTimeout)
+            } else {
+                let result = buildResultLocked(ok: false, error: rejectReason ?? "HTTP \(code)", at: now)
+                action = finishLocked(result: result, cancelTask: true)
+            }
         }
         lock.unlock()
         if allow {
@@ -451,8 +507,17 @@ private final class TesterProbeState: @unchecked Sendable {
             timeAt512 = now
         }
         if bytes >= spec.maxBytes {
-            let ok = bytes >= spec.minBytes
-            let error = ok ? nil : "получено \(bytes) из \(spec.minBytes) байт"
+            let isRangeRequest = spec.rangeStart != nil && spec.rangeLength != nil
+            let statusOK = status == 206 || (!isRangeRequest && status == 200)
+            let ok = statusOK && stalls == 0 && resets == 0 && bytes >= spec.minBytes
+            let error: String?
+            if ok {
+                error = nil
+            } else if !statusOK {
+                error = status > 0 ? "HTTP \(status)" : "нет ответа"
+            } else {
+                error = "получено \(bytes) из \(spec.minBytes) байт"
+            }
             let result = buildResultLocked(ok: ok, error: error, at: now)
             // Reaching the requested range limit is a normal end for this probe;
             // cancel the rest so an HTTP 200 full-file response cannot download
@@ -563,7 +628,11 @@ private final class TesterProbeState: @unchecked Sendable {
         var ttfbMs = 0
         if let start = startTime {
             totalMs = Int(max(0, now - start) * 1000.0)
-            if let headers = headersTime {
+            // TTFB = time to first response body byte; fall back to response
+            // headers when no body byte arrived (rejected/early failure).
+            if let first = firstByteTime {
+                ttfbMs = Int(max(0, first - start) * 1000.0)
+            } else if let headers = headersTime {
                 ttfbMs = Int(max(0, headers - start) * 1000.0)
             }
         }
@@ -693,6 +762,17 @@ private final class TesterProbeSession: NSObject, URLSessionDataDelegate, @unche
         lock.lock()
         probes.removeValue(forKey: id)
         lock.unlock()
+    }
+
+    func urlSession(_ session: URLSession,
+                    task: URLSessionTask,
+                    willPerformHTTPRedirection response: HTTPURLResponse,
+                    newRequest request: URLRequest,
+                    completionHandler: @escaping (URLRequest?) -> Void) {
+        // Follow redirects (googlevideo CDNs may redirect the media URL). The
+        // final response arrives through didReceive response where the stall
+        // watchdog is armed after TTFB.
+        completionHandler(request)
     }
 
     func urlSession(_ session: URLSession,
@@ -1035,10 +1115,40 @@ private final class TesterStageAProbe: NSObject, URLSessionDataDelegate, @unchec
 // MARK: - Runtime googlevideo URL resolver
 
 private enum YouTubeMediaResolver {
+    private struct PlayerClient: Sendable {
+        let label: String
+        let name: String
+        let version: String
+        let userAgent: String
+        let headerClientName: String
+        let deviceMake: String?
+        let deviceModel: String?
+        let androidSdkVersion: Int?
+        let osName: String
+        let osVersion: String
+    }
+
     private static let playerURL = URL(string: "https://www.youtube.com/youtubei/v1/player?key=AIzaSyA8eiZmM1FaDVjRy-df2KTyQ_vz_yYM39w&prettyPrint=false")!
     private static let videoIDs = [
         "dQw4w9WgXcQ", "9bZkp7q19f0", "kJQP7kiw5Fk",
         "M7lc1UVf-VE", "aqz-KE-bpKQ", "ScMzIvxBSi4",
+    ]
+
+    /// Tried in order. ANDROID_VR is the primary client; IOS and ANDROID are
+    /// fallbacks with matching clientName/clientVersion/userAgent/headers.
+    private static let clients: [PlayerClient] = [
+        PlayerClient(label: "ANDROID_VR", name: "ANDROID_VR", version: "1.61.48",
+                     userAgent: "com.google.android.apps.youtube.vr.oculus/1.61.48 (Linux; U; Android 12; GB) gzip",
+                     headerClientName: "28", deviceMake: "Oculus", deviceModel: "Quest 3",
+                     androidSdkVersion: 32, osName: "Android", osVersion: "12"),
+        PlayerClient(label: "IOS", name: "IOS", version: "20.10.4",
+                     userAgent: "com.google.ios.youtube/20.10.4 (iPhone16,2; U; CPU iOS 18_1_0 like Mac OS X;)",
+                     headerClientName: "5", deviceMake: "Apple", deviceModel: "iPhone16,2",
+                     androidSdkVersion: nil, osName: "iPhone", osVersion: "18.1.0.22B83"),
+        PlayerClient(label: "ANDROID", name: "ANDROID", version: "20.10.38",
+                     userAgent: "com.google.android.youtube/20.10.38 (Linux; U; Android 15; en_US) gzip",
+                     headerClientName: "3", deviceMake: "Google", deviceModel: "Pixel 7",
+                     androidSdkVersion: 35, osName: "Android", osVersion: "15"),
     ]
 
     private static func resolverVideoIDs() -> [String] {
@@ -1048,80 +1158,174 @@ private enum YouTubeMediaResolver {
         }
         return videoIDs
     }
-    private static let clientName = "ANDROID_VR"
-    private static let clientVersion = "1.61.48"
-    private static let clientUserAgent = "com.google.android.apps.youtube.vr.oculus/1.61.48 (Linux; U; Android 12; GB) gzip"
 
-    static func resolve() async -> MediaResolution {
-        let config = TesterNetworking.makeDirectConfiguration(
-            requestTimeout: TesterTuning.resolverRequestTimeout,
-            resourceTimeout: TesterTuning.resolverResourceTimeout
-        )
+    /// Resolves a playable, direct googlevideo.com URL.
+    ///
+    /// When `port` is provided the player API is queried through that local
+    /// byedpi SOCKS5 port first (the engine binds outgoing sockets to the
+    /// physical uplink, so this works even while sing-box owns the default
+    /// route). Direct resolution is only a secondary fallback and is skipped
+    /// when `allowDirectFallback` is false.
+    static func resolve(port: Int? = nil, allowDirectFallback: Bool = true) async -> MediaResolution {
+        guard let port else {
+            let direct = await resolve(viaPort: nil, deadlineSeconds: TesterTuning.resolverDeadline)
+            if let source = direct.source {
+                return MediaResolution(source: source, error: nil)
+            }
+            return MediaResolution(source: nil,
+                                   error: "Не удалось получить ссылку googlevideo: \(direct.error ?? "нет ответа")")
+        }
+
+        let proxy = await resolve(viaPort: port, deadlineSeconds: TesterTuning.resolverDeadline)
+        if let source = proxy.source {
+            return MediaResolution(source: source, error: nil)
+        }
+        if Task.isCancelled {
+            return MediaResolution(source: nil, error: "отменено")
+        }
+        let proxyError = proxy.error ?? "нет ответа"
+        guard allowDirectFallback else {
+            return MediaResolution(source: nil, error: proxyError)
+        }
+
+        Log.write("media: proxy 127.0.0.1:\(port) failed (\(proxyError)); trying direct fallback",
+                  to: Paths.testerLog)
+        let direct = await resolve(viaPort: nil,
+                                   deadlineSeconds: TesterTuning.resolverDirectFallbackDeadline)
+        if let source = direct.source {
+            return MediaResolution(source: source, error: nil)
+        }
+        if Task.isCancelled {
+            return MediaResolution(source: nil, error: "отменено")
+        }
+        let directError = direct.error ?? "нет ответа"
+        return MediaResolution(source: nil,
+                               error: "\(proxyError); напрямую: \(directError)")
+    }
+
+    private static func resolve(viaPort port: Int?,
+                                deadlineSeconds: TimeInterval) async -> MediaResolution {
+        let route: String
+        let config: URLSessionConfiguration
+        if let port {
+            route = "proxy 127.0.0.1:\(port)"
+            config = TesterNetworking.makeProxyConfiguration(
+                port: port,
+                requestTimeout: TesterTuning.resolverRequestTimeout,
+                resourceTimeout: TesterTuning.resolverResourceTimeout,
+                maxConnections: TesterTuning.stageAMaxConnectionsPerHost
+            )
+        } else {
+            route = "direct"
+            config = TesterNetworking.makeDirectConfiguration(
+                requestTimeout: TesterTuning.resolverRequestTimeout,
+                resourceTimeout: TesterTuning.resolverResourceTimeout
+            )
+        }
         let session = URLSession(configuration: config)
         defer { session.invalidateAndCancel() }
 
-        let deadline = TesterNetworking.uptime() + TesterTuning.resolverDeadline
+        let deadline = TesterNetworking.uptime() + deadlineSeconds
+        let videoIDs = resolverVideoIDs()
         var lastProblem = "нет ответа"
+        var attempt = 0
 
-        for videoID in resolverVideoIDs() {
-            if Task.isCancelled {
-                return MediaResolution(source: nil, error: "отменено")
-            }
-            if TesterNetworking.uptime() > deadline {
-                lastProblem = "лимит времени исчерпан"
-                break
-            }
-            do {
-                let request = try makePlayerRequest(videoID: videoID)
-                let (data, response) = try await session.data(for: request)
+        Log.write("media: [\(route)] start (clients=\(clients.map(\.label).joined(separator: ",")), deadline=\(Int(deadlineSeconds))s)",
+                  to: Paths.testerLog)
+
+        attempts: for client in clients {
+            for videoID in videoIDs {
                 if Task.isCancelled {
+                    Log.write("media: [\(route)] cancelled", to: Paths.testerLog)
                     return MediaResolution(source: nil, error: "отменено")
                 }
-                guard let http = response as? HTTPURLResponse else {
-                    lastProblem = "не HTTP-ответ"
-                    continue
+                if TesterNetworking.uptime() > deadline {
+                    lastProblem = "лимит времени исчерпан"
+                    Log.write("media: [\(route)] deadline exceeded after \(attempt) attempts",
+                              to: Paths.testerLog)
+                    break attempts
                 }
-                if http.statusCode != 200 {
-                    lastProblem = "HTTP \(http.statusCode)"
-                    continue
+                attempt += 1
+                let started = TesterNetworking.uptime()
+                Log.write("media: [\(route)] #\(attempt) \(client.label) video=\(videoID) request",
+                          to: Paths.testerLog)
+                do {
+                    let request = try makePlayerRequest(videoID: videoID, client: client)
+                    let (data, response) = try await session.data(for: request)
+                    let elapsedMs = Int(max(0, TesterNetworking.uptime() - started) * 1000.0)
+                    if Task.isCancelled {
+                        Log.write("media: [\(route)] cancelled", to: Paths.testerLog)
+                        return MediaResolution(source: nil, error: "отменено")
+                    }
+                    guard let http = response as? HTTPURLResponse else {
+                        lastProblem = "\(client.label): не HTTP-ответ"
+                        Log.write("media: [\(route)] #\(attempt) \(client.label)/\(videoID) non-HTTP response (\(elapsedMs) ms)",
+                                  to: Paths.testerLog)
+                        continue
+                    }
+                    if http.statusCode != 200 {
+                        lastProblem = "\(client.label): HTTP \(http.statusCode)"
+                        let snippet = bodySnippet(data)
+                        let suffix = snippet.isEmpty ? "" : " body=\(snippet)"
+                        Log.write("media: [\(route)] #\(attempt) \(client.label)/\(videoID) HTTP \(http.statusCode) (\(elapsedMs) ms)\(suffix)",
+                                  to: Paths.testerLog)
+                        continue
+                    }
+                    let parsed = parsePlayerResponse(data: data,
+                                                     videoID: videoID,
+                                                     userAgent: client.userAgent,
+                                                     clientName: client.name)
+                    if let source = parsed.source {
+                        let itagText = source.itag.map(String.init) ?? "-"
+                        Log.write("media: [\(route)] #\(attempt) \(client.label)/\(videoID) HTTP 200 OK itag=\(itagText) bytes=\(source.contentLength) mime=\(source.mimeType) (\(elapsedMs) ms)",
+                                  to: Paths.testerLog)
+                        return MediaResolution(source: source, error: nil)
+                    }
+                    let problem = parsed.problem ?? "нет подходящего формата"
+                    lastProblem = "\(client.label): \(problem)"
+                    Log.write("media: [\(route)] #\(attempt) \(client.label)/\(videoID) HTTP 200 but no direct media: \(problem) (\(elapsedMs) ms)",
+                              to: Paths.testerLog)
+                } catch {
+                    let elapsedMs = Int(max(0, TesterNetworking.uptime() - started) * 1000.0)
+                    if Task.isCancelled {
+                        Log.write("media: [\(route)] cancelled", to: Paths.testerLog)
+                        return MediaResolution(source: nil, error: "отменено")
+                    }
+                    let ns = error as NSError
+                    let described = TesterNetworking.describe(error)
+                    lastProblem = "\(client.label): \(described)"
+                    Log.write("media: [\(route)] #\(attempt) \(client.label)/\(videoID) error \(ns.domain) \(ns.code) \(described) (\(elapsedMs) ms)",
+                              to: Paths.testerLog)
                 }
-                let parsed = parsePlayerResponse(data: data,
-                                                 videoID: videoID,
-                                                 userAgent: clientUserAgent,
-                                                 clientName: clientName)
-                if let source = parsed.source {
-                    return MediaResolution(source: source, error: nil)
-                }
-                if let problem = parsed.problem {
-                    lastProblem = problem
-                }
-            } catch {
-                if Task.isCancelled {
-                    return MediaResolution(source: nil, error: "отменено")
-                }
-                lastProblem = TesterNetworking.describe(error)
             }
         }
-        return MediaResolution(source: nil,
-                               error: "Не удалось получить ссылку googlevideo: \(lastProblem)")
+        Log.write("media: [\(route)] failed: \(lastProblem)", to: Paths.testerLog)
+        return MediaResolution(source: nil, error: lastProblem)
     }
 
-    private static func makePlayerRequest(videoID: String) throws -> URLRequest {
-        let client: [String: Any] = [
-            "clientName": clientName,
-            "clientVersion": clientVersion,
-            "deviceMake": "Oculus",
-            "deviceModel": "Quest 3",
-            "androidSdkVersion": 32,
-            "osName": "Android",
-            "osVersion": "12",
-            "userAgent": clientUserAgent,
+    private static func bodySnippet(_ data: Data) -> String {
+        let raw = String(decoding: data.prefix(240), as: UTF8.self)
+        return raw
+            .replacingOccurrences(of: "\r", with: " ")
+            .replacingOccurrences(of: "\n", with: " ")
+    }
+
+    private static func makePlayerRequest(videoID: String, client: PlayerClient) throws -> URLRequest {
+        var clientContext: [String: Any] = [
+            "clientName": client.name,
+            "clientVersion": client.version,
+            "osName": client.osName,
+            "osVersion": client.osVersion,
+            "userAgent": client.userAgent,
             "hl": "en",
             "gl": "US",
             "utcOffsetMinutes": 0,
         ]
+        if let deviceMake = client.deviceMake { clientContext["deviceMake"] = deviceMake }
+        if let deviceModel = client.deviceModel { clientContext["deviceModel"] = deviceModel }
+        if let sdk = client.androidSdkVersion { clientContext["androidSdkVersion"] = sdk }
         let body: [String: Any] = [
-            "context": ["client": client],
+            "context": ["client": clientContext],
             "videoId": videoID,
             "contentCheckOk": true,
             "racyCheckOk": true,
@@ -1132,9 +1336,9 @@ private enum YouTubeMediaResolver {
         request.timeoutInterval = TesterTuning.resolverRequestTimeout
         request.cachePolicy = .reloadIgnoringLocalCacheData
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        request.setValue(clientUserAgent, forHTTPHeaderField: "User-Agent")
-        request.setValue("28", forHTTPHeaderField: "X-YouTube-Client-Name")
-        request.setValue(clientVersion, forHTTPHeaderField: "X-YouTube-Client-Version")
+        request.setValue(client.userAgent, forHTTPHeaderField: "User-Agent")
+        request.setValue(client.headerClientName, forHTTPHeaderField: "X-YouTube-Client-Name")
+        request.setValue(client.version, forHTTPHeaderField: "X-YouTube-Client-Version")
         request.setValue("https://www.youtube.com", forHTTPHeaderField: "Origin")
         request.setValue("https://www.youtube.com/watch?v=\(videoID)", forHTTPHeaderField: "Referer")
         request.setValue("application/json", forHTTPHeaderField: "Accept")
@@ -1164,8 +1368,10 @@ private enum YouTubeMediaResolver {
         let progressive = streaming["formats"] as? [[String: Any]] ?? []
         let formats = adaptive + progressive
 
+        let minimumLength = Int64(TesterTuning.stageBRequestBytes)
         var candidates: [TesterMediaFormat] = []
         var sawCipherOnly = false
+        var sawTooShort = false
         for format in formats {
             let mime = (format["mimeType"] as? String) ?? ""
             let itag = (format["itag"] as? NSNumber)?.intValue
@@ -1181,10 +1387,21 @@ private enum YouTubeMediaResolver {
                 }
                 continue
             }
+            // Stage B always downloads 3 MiB, so only formats at least that
+            // large can satisfy the range probe.
+            guard length >= minimumLength else {
+                sawTooShort = true
+                continue
+            }
             candidates.append(TesterMediaFormat(url: url, length: length, mimeType: mime, itag: itag))
         }
         guard !candidates.isEmpty else {
-            return (nil, sawCipherOnly ? "только signatureCipher" : "нет прямых URL googlevideo")
+            if sawCipherOnly { return (nil, "только signatureCipher") }
+            if sawTooShort {
+                let mb = TesterTuning.stageBRequestBytes / 1024 / 1024
+                return (nil, "нет прямых URL googlevideo >= \(mb) МБ")
+            }
+            return (nil, "нет прямых URL googlevideo")
         }
 
         let videos = candidates.filter { $0.mimeType.lowercased().hasPrefix("video/") }
@@ -1192,12 +1409,11 @@ private enum YouTubeMediaResolver {
         let eightMiB = Int64(8 * 1024 * 1024)
         let sixMiB = Int64(6 * 1024 * 1024)
         let fourMiB = Int64(4 * 1024 * 1024)
-        let stageB = Int64(TesterTuning.fullStageBRequestBytes)
+        let stageB = minimumLength
         let chosen = pool.filter { $0.length >= eightMiB }.sorted { $0.length < $1.length }.first
             ?? pool.filter { $0.length >= sixMiB }.sorted { $0.length < $1.length }.first
             ?? pool.filter { $0.length >= fourMiB }.sorted { $0.length < $1.length }.first
             ?? pool.filter { $0.length >= stageB }.sorted { $0.length < $1.length }.first
-            ?? pool.sorted { $0.length > $1.length }.first
         guard let chosen else {
             return (nil, "нет подходящего формата")
         }
@@ -1230,14 +1446,16 @@ private enum YouTubeMediaResolver {
 /// byedpi instance inside the app and benchmarks it on the *current* network:
 ///   A) TLS 1.3 + HTTP checks for youtube.com / googleapis.com / discord.com /
 ///      telegram.org;
-///   B) sustained 3 MiB range transfer from a real googlevideo.com media URL;
-///   C) parallel 512 KiB ranges + ytimg.com thumbnails.
+///   B) sustained 3 MiB range transfer (`Range: bytes=0-3145727`) from a real
+///      googlevideo.com media URL, with a 2 s post-TTFB stall watchdog;
+///   C) 12 parallel requests: 10 distinct 512 KiB googlevideo.com ranges, one
+///      ytimg.com thumbnail and one ggpht.com (yt3.ggpht.com) avatar.
 ///
 /// Telegram is recorded in Stage A but deliberately excluded from eligibility:
 /// a network-wide Telegram IP block must not disqualify every strategy when
 /// YouTube, Google and Discord pass. Its failure only lowers the reliability
 /// factor slightly. Eligibility requires all three core Stage A targets plus a
-/// passing Stage B (no >2 s stall, post-512 KiB throughput >= 1.5 Mbps).
+/// passing Stage B (zero >2 s stalls, post-512 KiB throughput >= 1.5 Mbps).
 @Observable
 @MainActor
 final class StrategyTester {
@@ -1287,7 +1505,7 @@ final class StrategyTester {
 
         static func failed(_ reason: String) -> StageBResult {
             StageBResult(ok: false, ttfbMs: 0, sustainedMbps: 0, post512Mbps: 0, bytes: 0,
-                         requestedBytes: TesterTuning.fullStageBRequestBytes, totalMs: 0,
+                         requestedBytes: TesterTuning.stageBRequestBytes, totalMs: 0,
                          stalls: 0, resets: 0, status: 0, contentRange: nil,
                          contentLength: nil, failure: reason)
         }
@@ -1370,6 +1588,11 @@ final class StrategyTester {
     /// True when the baseline cannot reach Telegram either; then Telegram is
     /// purely diagnostic and its failures do not affect the reliability factor.
     @ObservationIgnored private var telegramDiagnosticOnly = false
+    /// Googlevideo media resolved through a candidate's SOCKS5 engine during
+    /// this run. Once any candidate succeeds, later candidates reuse it.
+    @ObservationIgnored private var cachedMedia: MediaSource?
+    /// The direct fallback is secondary and attempted at most once per run.
+    @ObservationIgnored private var directFallbackAttempted = false
     /// Called on the main actor when a run finishes or is cancelled.
     @ObservationIgnored var onFinish: (() -> Void)?
 
@@ -1407,33 +1630,38 @@ final class StrategyTester {
         results = []
         error = nil
         telegramDiagnosticOnly = false
-        current = "Получение потока googlevideo…"
+        cachedMedia = nil
+        directFallbackAttempted = false
+        current = "Подготовка…"
         Log.clear(Paths.testerLog)
         zdpi_redirect_stderr(Paths.testerLog.path)
 
         task = Task { [weak self] in
             guard let self else { return }
-            let resolution = await YouTubeMediaResolver.resolve()
-            if Task.isCancelled {
-                self.current = nil
-                await self.stopEngine()
-                self.running = false
-                self.onFinish?()
-                self.onFinish = nil
-                return
+            // The tester runs in the app process, not inside the tunnel
+            // extension. Bind every candidate engine's outbound sockets to the
+            // physical uplink before launching it, otherwise a system VPN
+            // (sing-box) that owns the default route captures the probe
+            // traffic and sends it to the stopped local SOCKS port. Resolve
+            // the uplink explicitly because NWPath may expose only utun*.
+            let uplink = await Task.detached { NetworkPathSelector.currentUplink() }.value
+            if let uplink {
+                zdpi_set_bound_interface(uplink.index)
+                zdpi_ipv6_invalidate()
+                Log.write("tester: binding engines to \(uplink.name) (\(uplink.kind.rawValue))",
+                          to: Paths.testerLog)
+            } else {
+                Log.write("tester: no physical uplink found; engines use the system route",
+                          to: Paths.testerLog)
             }
-            if let message = resolution.error {
-                self.error = message
-            }
-            let media = resolution.source
-            let mediaError = resolution.error
+            // Media resolution happens per candidate, through that candidate's
+            // local SOCKS5 engine, after the engine starts. Resolving directly
+            // here would be captured by a system VPN (sing-box) that still owns
+            // the default route and points at the stopped proxy port.
             for (index, candidate) in candidates.enumerated() {
                 if Task.isCancelled { break }
                 self.current = candidate.name
-                let result = await self.run(candidate: candidate,
-                                            media: media,
-                                            mediaError: mediaError,
-                                            mode: mode)
+                let result = await self.run(candidate: candidate)
                 self.results.append(result)
                 if candidate.id == Self.baselineID {
                     self.telegramDiagnosticOnly = !result.telegramPassed
@@ -1457,10 +1685,7 @@ final class StrategyTester {
         await Task.detached { engine.stop() }.value
     }
 
-    private func run(candidate: (id: String, name: String, args: [String]),
-                     media: MediaSource?,
-                     mediaError: String?,
-                     mode: Mode) async -> Result {
+    private func run(candidate: (id: String, name: String, args: [String])) async -> Result {
         let engine = self.engine
         Log.write("=== \(candidate.name): \(candidate.args.joined(separator: " "))", to: Paths.testerLog)
         var listening: Int?
@@ -1501,11 +1726,50 @@ final class StrategyTester {
                               engineFailure: nil)
         }
 
-        let full = mode == .full
-        let expectedStageBBytes = TesterTuning.stageBRequestBytes(full: full)
+        // Resolve the googlevideo URL through this candidate's engine when no
+        // previous candidate has produced a playable URL yet. The engine opens
+        // sockets on the physical uplink, so the request bypasses a system VPN
+        // (sing-box) that would otherwise capture a direct URLSession request.
+        var media = self.cachedMedia
+        var mediaError: String?
+        if let cached = media {
+            let itagText = cached.itag.map(String.init) ?? "-"
+            Log.write("  media: reusing cached googlevideo URL video=\(cached.videoID) itag=\(itagText) len=\(cached.contentLength)",
+                      to: Paths.testerLog)
+        } else {
+            let allowDirect = !self.directFallbackAttempted
+            Log.write("  media: resolving via engine 127.0.0.1:\(port) (directFallback=\(allowDirect))",
+                      to: Paths.testerLog)
+            let resolution = await YouTubeMediaResolver.resolve(port: port,
+                                                                 allowDirectFallback: allowDirect)
+            if Task.isCancelled {
+                await stopEngine()
+                return makeResult(id: candidate.id, name: candidate.name, stageA: stageA,
+                                  stageB: .failed("отменено"), stageC: .skipped("отменено"),
+                                  engineFailure: nil)
+            }
+            if let source = resolution.source {
+                self.cachedMedia = source
+                media = source
+                let itagText = source.itag.map(String.init) ?? "-"
+                Log.write("  media: OK via engine 127.0.0.1:\(port) video=\(source.videoID) itag=\(itagText) len=\(source.contentLength) mime=\(source.mimeType) client=\(source.clientName)",
+                          to: Paths.testerLog)
+            } else {
+                if allowDirect && !self.directFallbackAttempted {
+                    self.directFallbackAttempted = true
+                }
+                let detail = resolution.error ?? "нет ответа"
+                mediaError = "не удалось получить URL googlevideo через движок (127.0.0.1:\(port)): \(detail)"
+                Log.write("  media: FAILED via engine 127.0.0.1:\(port): \(detail)",
+                          to: Paths.testerLog)
+            }
+        }
+
+        // Stage B always requests the full 3 MiB range in both quick and full mode.
+        let expectedStageBBytes = TesterTuning.stageBRequestBytes
         let stageB: StageBResult
         if let media {
-            let rawB = await Self.probeStageB(port: port, media: media, full: full)
+            let rawB = await Self.probeStageB(port: port, media: media)
             stageB = evaluateStageB(rawB, expectedBytes: expectedStageBBytes)
         } else {
             stageB = .failed(mediaError ?? "URL googlevideo недоступен")
@@ -1523,15 +1787,15 @@ final class StrategyTester {
             if Task.isCancelled {
                 stageC = .skipped("отменено")
             } else {
-                let rawC = await Self.probeStageC(port: port, media: media, full: full)
+                let rawC = await Self.probeStageC(port: port, media: media)
                 stageC = evaluateStageC(rawC)
             }
         } else {
             let reason: String
             if Task.isCancelled {
                 reason = "отменено"
-            } else if stageB.ok {
-                reason = media == nil ? "URL googlevideo недоступен" : "этап B не пройден"
+            } else if media == nil {
+                reason = "URL googlevideo не получен через движок"
             } else {
                 reason = "этап B не пройден"
             }
@@ -1612,12 +1876,17 @@ final class StrategyTester {
         let resets = results.reduce(0) { $0 + $1.resets }
         let seconds = max(Double(raw.durationMs) / 1000.0, 0.001)
         let aggregate = requested > 0 ? Double(bytes) * 8.0 / seconds / 1_000_000.0 : 0
+        let expected = TesterTuning.stageCConcurrency
         var reasons: [String] = []
-        if requested == 0 { reasons.append("нет запросов") }
+        if requested == 0 {
+            reasons.append("нет запросов")
+        } else if requested != expected {
+            reasons.append("запросов \(requested) из \(expected)")
+        }
         if failed > 0 { reasons.append("неудачных: \(failed)") }
         if stalls > 0 { reasons.append("зависаний: \(stalls)") }
         if resets > 0 { reasons.append("сбросов: \(resets)") }
-        let ok = requested > 0 && failed == 0 && stalls == 0 && resets == 0
+        let ok = requested == expected && failed == 0 && stalls == 0 && resets == 0
         let failure = ok ? nil : (reasons.isEmpty ? "частичные ошибки" : reasons.joined(separator: ", "))
         return StageCResult(
             ok: ok,
@@ -1660,7 +1929,11 @@ final class StrategyTester {
         let coreOK = gatedCore.allSatisfy(\.ok)
         let eligible = engineFailure == nil && coreOK && stageB.ok
 
-        let throughput = stageB.post512Mbps * TesterTuning.compositeStageBWeight
+        // Composite sustained throughput and zero-stall reliability. Stage B is
+        // bounded by both its overall and post-512 KiB sustained rates so an
+        // initial burst cannot hide throttling later in the 3 MiB chunk.
+        let stageBThroughput = min(stageB.sustainedMbps, stageB.post512Mbps)
+        let throughput = stageBThroughput * TesterTuning.compositeStageBWeight
             + stageC.aggregateMbps * TesterTuning.compositeStageCWeight
         var penalty = 0.0
         for item in stageA where !item.ok && !baselineExempt(item) {
@@ -1688,13 +1961,19 @@ final class StrategyTester {
         Log.write("  A: \(aLine)", to: Paths.testerLog)
         let bPost = String(format: "%.2f", stageB.post512Mbps)
         let bSustained = String(format: "%.2f", stageB.sustainedMbps)
+        let bEffective = String(format: "%.2f", stageBThroughput)
         let bLength = stageB.contentLength ?? Int64(-1)
         let bRange = stageB.contentRange ?? "-"
         let bFailure = stageB.failure ?? "-"
-        Log.write("  B: ok=\(stageB.ok) status=\(stageB.status) ttfb=\(stageB.ttfbMs)ms post512=\(bPost)Mbps sustained=\(bSustained)Mbps bytes=\(stageB.bytes) stalls=\(stageB.stalls) resets=\(stageB.resets) range=\(bRange) len=\(bLength) failure=\(bFailure)", to: Paths.testerLog)
+        Log.write("  B: ok=\(stageB.ok) status=\(stageB.status) range=\(bRange) req=\(stageB.requestedBytes) ttfb=\(stageB.ttfbMs)ms sustained=\(bSustained)Mbps post512=\(bPost)Mbps scoreRate=\(bEffective)Mbps bytes=\(stageB.bytes) stalls=\(stageB.stalls) resets=\(stageB.resets) len=\(bLength) failure=\(bFailure)", to: Paths.testerLog)
         let cAgg = String(format: "%.2f", stageC.aggregateMbps)
         let cFailure = stageC.failure ?? "-"
         Log.write("  C: ok=\(stageC.ok) ran=\(stageC.ran) agg=\(cAgg)Mbps \(stageC.succeeded)/\(stageC.requested) failed=\(stageC.failed) bytes=\(stageC.bytes) stalls=\(stageC.stalls) resets=\(stageC.resets) ms=\(stageC.durationMs) failure=\(cFailure)", to: Paths.testerLog)
+        let scoreText = String(format: "%.2f", score)
+        let reliabilityText = String(format: "%.2f", reliability)
+        let throughputText = String(format: "%.2f", throughput)
+        let penaltyText = String(format: "%.2f", penalty)
+        Log.write("  SCORE: composite=\(scoreText) throughput=\(throughputText) reliability=\(reliabilityText) eligible=\(eligible) penalties=\(penaltyText)", to: Paths.testerLog)
         return Result(
             id: id,
             name: name,
@@ -1726,8 +2005,8 @@ final class StrategyTester {
         }
     }
 
-    nonisolated private static func probeStageB(port: Int, media: MediaSource, full: Bool) async -> TesterRangeResult {
-        let requestBytes = TesterTuning.stageBRequestBytes(full: full)
+    nonisolated private static func probeStageB(port: Int, media: MediaSource) async -> TesterRangeResult {
+        let requestBytes = TesterTuning.stageBRequestBytes
         let spec = TesterProbeSpec(
             id: "stageB",
             url: media.url,
@@ -1748,8 +2027,8 @@ final class StrategyTester {
         return await session.probe(spec)
     }
 
-    nonisolated private static func probeStageC(port: Int, media: MediaSource, full: Bool) async -> TesterStageCRun {
-        let specs = makeStageCSpecs(media: media, full: full)
+    nonisolated private static func probeStageC(port: Int, media: MediaSource) async -> TesterStageCRun {
+        let specs = makeStageCSpecs(media: media)
         let config = TesterNetworking.makeProxyConfiguration(
             port: port,
             requestTimeout: TesterTuning.stageCRequestTimeout,
@@ -1783,28 +2062,46 @@ final class StrategyTester {
         return TesterStageCRun(results: results, durationMs: elapsedMs)
     }
 
-    nonisolated private static func makeStageCSpecs(media: MediaSource, full: Bool) -> [TesterProbeSpec] {
-        let total = full ? TesterTuning.fullConcurrency : TesterTuning.quickConcurrency
-        let desiredGV = full ? TesterTuning.fullGooglevideoStreams : TesterTuning.quickGooglevideoStreams
-        let budget = full ? TesterTuning.fullStageCMaxBytes : TesterTuning.quickStageCMaxBytes
+    /// Builds the Stage C batch: always 12 parallel requests in both modes —
+    /// 10 distinct 512 KiB googlevideo.com range streams plus the configurable
+    /// lightweight assets from `TesterTuning.stageCAssets` (ytimg.com thumbnail
+    /// and yt3.ggpht.com avatar).
+    nonisolated private static func makeStageCSpecs(media: MediaSource) -> [TesterProbeSpec] {
+        let total = TesterTuning.stageCConcurrency
         let slice = TesterTuning.stageCSliceBytes
-        let stageBBytes = TesterTuning.stageBRequestBytes(full: full)
-        let totalSlices: Int? = media.contentLength > 0
-            ? Int(media.contentLength / Int64(slice))
-            : nil
-        var gvCount = min(desiredGV, total)
-        if let totalSlices {
-            gvCount = min(gvCount, max(0, totalSlices))
+
+        // Resolve assets first so the googlevideo stream count is derived from
+        // the configured asset list while keeping the batch at `total`.
+        var assetSpecs: [TesterProbeSpec] = []
+        for asset in TesterTuning.stageCAssets {
+            guard assetSpecs.count < total else { break }
+            if asset.requiresVideoID && media.videoID.isEmpty { continue }
+            let urlString = asset.urlTemplate.replacingOccurrences(of: "{videoID}", with: media.videoID)
+            guard let url = URL(string: urlString) else { continue }
+            assetSpecs.append(TesterProbeSpec(
+                id: asset.id,
+                url: url,
+                rangeStart: nil,
+                rangeLength: nil,
+                minBytes: asset.minBytes,
+                maxBytes: asset.maxBytes,
+                userAgent: TesterNetworking.userAgent
+            ))
         }
 
+        let gvTarget = min(TesterTuning.stageCGooglevideoStreams, max(0, total - assetSpecs.count))
+        let totalSlices: Int? = media.contentLength > 0
+            ? max(1, Int(media.contentLength / Int64(slice)))
+            : nil
+        let baseIndex = TesterTuning.stageBRequestBytes / slice
+
         var specs: [TesterProbeSpec] = []
-        var plannedBytes = 0
-        let baseIndex = stageBBytes / slice
-        for index in 0..<gvCount {
-            guard plannedBytes + slice <= budget else { break }
+        specs.reserveCapacity(gvTarget + assetSpecs.count)
+        for index in 0..<gvTarget {
             let sliceIndex: Int
-            if let totalSlices, totalSlices > 0 {
-                // Wrap around the media length so slices stay distinct and in bounds.
+            if let totalSlices {
+                // Start after the Stage B chunk and wrap around the media length
+                // so ranges stay in bounds even for unusually short media.
                 sliceIndex = (baseIndex + index) % totalSlices
             } else {
                 sliceIndex = index
@@ -1819,27 +2116,8 @@ final class StrategyTester {
                 maxBytes: slice,
                 userAgent: media.userAgent
             ))
-            plannedBytes += slice
         }
-
-        // One small thumbnail per batch (never full videos). Use the video
-        // chosen dynamically by the resolver; no fixed fallback video ID.
-        let thumbVideoID = media.videoID
-        if TesterTuning.thumbnailsPerBatch > 0,
-           !thumbVideoID.isEmpty,
-           specs.count < total,
-           plannedBytes + TesterTuning.thumbnailMaxBytes <= budget,
-           let url = URL(string: "https://i.ytimg.com/vi/\(thumbVideoID)/hqdefault.jpg") {
-            specs.append(TesterProbeSpec(
-                id: "thumb0",
-                url: url,
-                rangeStart: nil,
-                rangeLength: nil,
-                minBytes: TesterTuning.thumbnailMinBytes,
-                maxBytes: TesterTuning.thumbnailMaxBytes,
-                userAgent: TesterNetworking.userAgent
-            ))
-        }
+        specs.append(contentsOf: assetSpecs)
         return specs
     }
 }

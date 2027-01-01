@@ -1,4 +1,3 @@
-import AVFoundation
 import Foundation
 import Network
 import Observation
@@ -31,6 +30,8 @@ final class ProxyController {
     @ObservationIgnored private var pendingRestart: Task<Void, Never>?
     @ObservationIgnored private var interfaceIndex: UInt32 = 0
     @ObservationIgnored private var hasAttachedUplink = false
+    /// Physical uplink the currently running engine was launched with.
+    @ObservationIgnored private var engineUplink: UplinkInterface?
 
     var isRunning: Bool { state == .running }
 
@@ -47,15 +48,23 @@ final class ProxyController {
         guard state != .starting else { return }
         self.config = config
         state = .starting
+        pendingRestart?.cancel()
+        pendingRestart = nil
+        // Resolve and bind the physical uplink before launching the engine so
+        // IP_BOUND_IF is set even if NWPathMonitor has not delivered its first
+        // callback yet. Never binds a virtual/tunnel interface.
+        let resolved = await Task.detached { () -> UplinkInterface? in
+            NetworkPathSelector.currentUplink()
+        }.value
+        if let resolved {
+            adoptUplink(resolved)
+        }
+        zdpi_ipv6_invalidate()
         Log.rotateIfNeeded(Paths.engineLog, limit: 1024 * 1024)
         zdpi_redirect_stderr(Paths.engineLog.path)
         do {
             try await launchEngine()
-            if config.keepAliveAudio {
-                do { try keepAlive.start() } catch {
-                    Log.write("keep-alive audio failed: \(error.localizedDescription)")
-                }
-            }
+            keepAlive.start(audioEnabled: config.keepAliveAudio)
             startedAt = Date()
             state = .running
         } catch {
@@ -65,6 +74,8 @@ final class ProxyController {
 
     func stop() async {
         pendingRestart?.cancel()
+        pendingRestart = nil
+        engineUplink = nil
         keepAlive.stop()
         let engine = self.engine
         await Task.detached { engine.stop() }.value
@@ -81,7 +92,7 @@ final class ProxyController {
         self.config = config
         guard isRunning else { return }
         if old.keepAliveAudio != config.keepAliveAudio {
-            if config.keepAliveAudio { try? keepAlive.start() } else { keepAlive.stop() }
+            keepAlive.setAudioEnabled(config.keepAliveAudio)
         }
         await restart(reason: "config")
     }
@@ -99,6 +110,12 @@ final class ProxyController {
     }
 
     private func launchEngine() async throws {
+        // Re-apply the physical-interface binding on every launch so engine
+        // restarts always inherit the current uplink.
+        if interfaceIndex != 0 {
+            zdpi_set_bound_interface(interfaceIndex)
+        }
+        zdpi_ipv6_invalidate()
         let strategy = StrategyCatalog.strategy(id: config.strategyID(for: network), config: config)
         let files = ListStore.prepareEngineFiles(config: config)
         let engine = self.engine
@@ -114,6 +131,7 @@ final class ProxyController {
             }
             activePort = port
             activeStrategyID = strategy.id
+            engineUplink = uplinkSnapshot()
             Log.write("proxy: engine on 127.0.0.1:\(port), strategy=\(strategy.id), network=\(network.rawValue), iface=\(interfaceName ?? "—")")
             return
         }
@@ -145,9 +163,11 @@ final class ProxyController {
 
     private func pathChanged(_ selection: UplinkInterface?) {
         // No physical uplink is available right now (handover, airplane mode,
-        // or a path exposing only utun/ipsec/lo0). Ignore the update entirely
-        // and keep the previous binding: binding to a virtual tunnel would
-        // route the engine's own traffic back into the VPN.
+        // or a path exposing only utun/ipsec/lo0/bridge/...). Ignore the
+        // update entirely and keep the previous binding: binding to a virtual
+        // tunnel would route the engine's own traffic back into the VPN, and
+        // it must never be recorded or logged as a network change
+        // (e.g. wifi -> other).
         guard let selection else { return }
 
         let oldName = interfaceName
@@ -155,28 +175,28 @@ final class ProxyController {
         let oldKind = network
         let oldGateway = ipv4Gateway
 
-        // First physical selection after launch. Bind it for new sockets and
-        // update the strategy/UI state, but do not tear down a running engine:
-        // the initial NWPath callback usually arrives right after start(), and
-        // the engine was launched with the best kind known at that moment.
         if !hasAttachedUplink {
-            hasAttachedUplink = true
-            interfaceIndex = selection.index
-            interfaceName = selection.name
-            network = selection.kind
-            if let gateway = selection.ipv4Gateway { ipv4Gateway = gateway }
-            // Applies to new connections immediately, no restart required.
-            zdpi_set_bound_interface(selection.index)
-            zdpi_ipv6_invalidate()
+            // First physical selection. Bind it for new sockets and update
+            // the strategy/UI state without tearing down a running engine.
+            // If start() could not resolve an uplink yet, only restart when
+            // the launched strategy belongs to a different network kind.
+            adoptUplink(selection)
             if isRunning {
                 var message = "proxy: uplink \(selection.name) (\(selection.kind.rawValue))"
                 if let gateway = ipv4Gateway { message += ", gw \(gateway)" }
                 Log.write(message)
+                let strategyMismatch = config.strategyID(for: oldKind)
+                    != config.strategyID(for: selection.kind)
+                if strategyMismatch {
+                    scheduleRestart(reason: "network \(selection.kind.rawValue)")
+                } else {
+                    engineUplink = uplinkSnapshot()
+                }
             }
             return
         }
 
-        let identityChanged = selection.index != oldIndex || selection.name != oldName
+        let identityChanged = selection.name != oldName || selection.index != oldIndex
         let kindChanged = selection.kind != oldKind
         let realKindChanged = kindChanged && oldKind != .other
         // Only a known gateway changing to a different known gateway is a
@@ -186,25 +206,44 @@ final class ProxyController {
             && selection.ipv4Gateway != nil
             && oldGateway != selection.ipv4Gateway
 
-        // Keep the physical binding current for new sockets immediately.
-        if selection.index != interfaceIndex {
+        // Keep the physical binding and strategy/UI state current for new
+        // sockets immediately.
+        if identityChanged {
             interfaceIndex = selection.index
+            interfaceName = selection.name
             zdpi_set_bound_interface(selection.index)
-        }
-        zdpi_ipv6_invalidate()
-        if selection.name != interfaceName { interfaceName = selection.name }
-        if selection.kind != network { network = selection.kind }
-        if let gateway = selection.ipv4Gateway, gateway != ipv4Gateway {
+            // A different physical interface always adopts its own route
+            // state (even when no gateway is exposed yet).
+            ipv4Gateway = selection.ipv4Gateway
+        } else if let gateway = selection.ipv4Gateway, gateway != ipv4Gateway {
             ipv4Gateway = gateway
         }
+        if selection.kind != network { network = selection.kind }
+        zdpi_ipv6_invalidate()
 
         guard isRunning else { return }
-        guard identityChanged || realKindChanged || gatewayChanged else {
+
+        // Restart only for a real physical interface or IPv4 route change.
+        // Kind-only changes on the same interface are state updates; virtual
+        // tunnel updates never reach here because select() returns nil.
+        guard identityChanged || gatewayChanged else {
             // A newly visible gateway on the same interface is useful state,
             // but it is not a reason to restart the engine.
             if oldGateway == nil, let gateway = ipv4Gateway {
+                engineUplink = uplinkSnapshot()
                 Log.write("proxy: gateway \(gateway) via \(selection.name)")
             }
+            return
+        }
+
+        // Compare against the physical uplink the running engine was actually
+        // launched with: a quick en0 -> pdp_ip0 -> en0 flap inside the debounce
+        // window must not restart an engine that is still on en0.
+        if let running = engineUplink,
+           let current = uplinkSnapshot(),
+           !current.physicalRouteDiffers(from: running) {
+            pendingRestart?.cancel()
+            pendingRestart = nil
             return
         }
 
@@ -228,85 +267,48 @@ final class ProxyController {
         let reason: String
         if identityChanged {
             reason = "interface \(selection.name)"
-        } else if realKindChanged {
-            reason = "network \(selection.kind.rawValue)"
         } else {
             reason = "gateway \(selection.ipv4Gateway ?? "—")"
         }
         scheduleRestart(reason: reason)
     }
 
+    private func adoptUplink(_ selection: UplinkInterface) {
+        hasAttachedUplink = true
+        interfaceIndex = selection.index
+        interfaceName = selection.name
+        network = selection.kind
+        ipv4Gateway = selection.ipv4Gateway
+        // Applies to new connections immediately, no restart required.
+        zdpi_set_bound_interface(selection.index)
+        zdpi_ipv6_invalidate()
+    }
+
+    private func uplinkSnapshot() -> UplinkInterface? {
+        guard interfaceIndex != 0, let name = interfaceName else { return nil }
+        return UplinkInterface(kind: network, index: interfaceIndex,
+                               name: name, ipv4Gateway: ipv4Gateway)
+    }
+
     private func scheduleRestart(reason: String) {
         pendingRestart?.cancel()
         pendingRestart = Task { [weak self] in
-            try? await Task.sleep(for: .seconds(1.5))
+            // 600 ms debounce: coalesce bursty NWPathMonitor updates.
+            try? await Task.sleep(for: .milliseconds(600))
             guard !Task.isCancelled else { return }
-            await self?.restart(reason: reason)
+            await self?.performScheduledRestart(reason: reason)
         }
     }
-}
 
-/// Keeps the app alive in the background by playing silence (mixed with
-/// other audio, so music from other apps is not interrupted).
-final class BackgroundKeepAlive {
-    private var engine: AVAudioEngine?
-    private var player: AVAudioPlayerNode?
-    private var observers: [NSObjectProtocol] = []
-    private(set) var isActive = false
-
-    func start() throws {
-        guard !isActive else { return }
-        let session = AVAudioSession.sharedInstance()
-        try session.setCategory(.playback, mode: .default, options: [.mixWithOthers])
-        try session.setActive(true)
-
-        let engine = AVAudioEngine()
-        let player = AVAudioPlayerNode()
-        guard let format = AVAudioFormat(standardFormatWithSampleRate: 22_050, channels: 1),
-              let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: 22_050) else { return }
-        buffer.frameLength = 22_050 // zero-filled: one second of silence
-        engine.attach(player)
-        engine.connect(player, to: engine.mainMixerNode, format: format)
-        player.volume = 0
-        try engine.start()
-        player.scheduleBuffer(buffer, at: nil, options: .loops)
-        player.play()
-
-        self.engine = engine
-        self.player = player
-        isActive = true
-        observe()
-    }
-
-    func stop() {
-        observers.forEach(NotificationCenter.default.removeObserver)
-        observers.removeAll()
-        player?.stop()
-        engine?.stop()
-        player = nil
-        engine = nil
-        isActive = false
-        try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
-    }
-
-    private func observe() {
-        let center = NotificationCenter.default
-        observers.append(center.addObserver(forName: AVAudioSession.interruptionNotification, object: nil, queue: .main) { [weak self] note in
-            guard let raw = note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt,
-                  AVAudioSession.InterruptionType(rawValue: raw) == .ended else { return }
-            self?.restart()
-        })
-        observers.append(center.addObserver(forName: AVAudioSession.mediaServicesWereResetNotification, object: nil, queue: .main) { [weak self] _ in
-            self?.restart()
-        })
-        observers.append(center.addObserver(forName: .AVAudioEngineConfigurationChange, object: nil, queue: .main) { [weak self] _ in
-            self?.restart()
-        })
-    }
-
-    private func restart() {
-        guard isActive else { return }
-        stop()
-        try? start()
+    private func performScheduledRestart(reason: String) async {
+        guard isRunning else { return }
+        // Path may have flapped back while waiting; only restart when the
+        // current physical interface/route still differs from the engine's.
+        if let running = engineUplink,
+           let current = uplinkSnapshot(),
+           !current.physicalRouteDiffers(from: running) {
+            return
+        }
+        await restart(reason: reason)
     }
 }
