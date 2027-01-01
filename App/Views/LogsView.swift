@@ -1,5 +1,6 @@
 import CoreTransferable
 import Darwin
+import Foundation
 import SwiftUI
 import UIKit
 import UniformTypeIdentifiers
@@ -61,7 +62,8 @@ struct LogsView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItemGroup(placement: .topBarTrailing) {
-                ShareLink(item: selectedExport) {
+                ShareLink(item: selectedExport,
+                          preview: SharePreview(LocalizedStringResource("Zapret log"))) {
                     Image(systemName: "square.and.arrow.up")
                 }
                 .accessibilityLabel("Скачать выбранный журнал")
@@ -88,7 +90,8 @@ struct LogsView: View {
     }
 
     private var diagnosticsBar: some View {
-        ShareLink(item: diagnosticsExport) {
+        ShareLink(item: diagnosticsExport,
+                  preview: SharePreview(LocalizedStringResource("Диагностика Zapret"))) {
             Label("Скачать диагностику (все журналы)", systemImage: "square.and.arrow.up.on.square")
                 .frame(maxWidth: .infinity)
         }
