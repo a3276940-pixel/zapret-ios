@@ -23,6 +23,15 @@
       "screenshots": [],
       "versions": [
         {
+          "version": "1.3.2",
+          "buildVersion": "26",
+          "date": "2027-01-02T01:46:48Z",
+          "localizedDescription": "• Обновлены стратегии по итогам анализа логов: OOB/DISOOB полностью убраны из автоматических запасных цепочек, добавлена поэтапная не-OOB цепочка (tlsrec 1+s, двойной tlsrec, split+disorder+tlsrec, мультисплит), отдельный агрессивный профиль googlevideo.com\n• Исправлены «Свои параметры»: сегменты -An/-A/--auto больше не создают глобальные группы без hostlist, каждая группа получает тот же список и --auto=torst,ssl_err, убраны OOB-хвосты\n• Авто-фолбэк теперь срабатывает после первой 3-секундной паузы (--tls-timeout 3:1:16384), а не после 10 секунд, когда клиент уже закрыл запрос; мониторинг отключается после 16 КБ, не рвя установившиеся потоки\n• Тестер: новый режим «Матрица TSPU» (сотни iOS-допустимых комбинаций split/disorder/tlsrec/mod-http без fake/oob/md5sig/tls-sni), строгий иностранный гейт TLS+HTTP и устойчивой загрузки ≥3 МиБ с зарубежного googlevideo.com, классификация причин отказа DPI, исправлено определение TLS 1.3 (772), www.youtube.com стал диагностической целью, медиа-URL берётся через youtubei.googleapis.com\n• Добавлены примеры гибридной маршрутизации sing-box (singbox/hybrid-routing.example.json и youtube-proxy.example.json) для вывода иностранного googlevideo и заблокированных Telegram DC через внешний прокси, а также CLI-бенчмарк scripts/strategy_bench.py",
+          "downloadURL": "https://github.com/a3276940-pixel/zapret-ios/releases/download/v1.3.2/Zapret.ipa",
+          "size": 1398114,
+          "minOSVersion": "16.0"
+        },
+        {
           "version": "1.3.1",
           "buildVersion": "23",
           "date": "2027-01-01T23:33:20Z",
@@ -104,11 +113,11 @@
           "NSLocalNetworkUsageDescription": "Подбор стратегии запускает локальный прокси на 127.0.0.1."
         }
       },
-      "version": "1.3.1",
-      "versionDate": "2027-01-01T23:33:20Z",
-      "versionDescription": "• Исправлены стратегии и подбор: убраны lossy hostSplit-оверрайды YouTube для sf/alt12/alt13/exp; тестер теперь добавляет --mod-http h,d как продакшен, логирует точные аргументы, результаты и причины FAIL, а прошлый tester.log сохраняется\n• Исправлены зависания YouTube и Telegram WSS: --tls-timeout 3 заменён на 5:2:16384 (не рвёт установившиеся потоки и отключается после 16 КБ), QUIC/UDP 443 и IPv6 отклоняются мгновенно без method: drop\n• Telegram: DC203 теперь использует WSS-эндпоинт DC2, логи ошибок и close-кодов стали понятными, ожидаемый шум ограничивается по частоте, при сбое WSS выполняется прямой TCP fallback\n• Профиль sing-box обновлён для 1.14+: http_clients и route.default_http_client вместо устаревших independent_cache и download_detour; локальный экспорт остаётся совместим с 1.12+\n• Журналы: метки времени с миллисекундами, безопасная запись и ротация, очистка на месте, экспорт с понятными именами и полный файл диагностики со всеми журналами, версией, устройством, настройками и списками\n• Прокси-режим: в журнал пишутся версия/сборка, ошибки запуска и перезапуска, а также аргументы движка при подробном журнале",
-      "downloadURL": "https://github.com/a3276940-pixel/zapret-ios/releases/download/v1.3.1/Zapret.ipa",
-      "size": 1296960
+      "version": "1.3.2",
+      "versionDate": "2027-01-02T01:46:48Z",
+      "versionDescription": "• Обновлены стратегии по итогам анализа логов: OOB/DISOOB полностью убраны из автоматических запасных цепочек, добавлена поэтапная не-OOB цепочка (tlsrec 1+s, двойной tlsrec, split+disorder+tlsrec, мультисплит), отдельный агрессивный профиль googlevideo.com\n• Исправлены «Свои параметры»: сегменты -An/-A/--auto больше не создают глобальные группы без hostlist, каждая группа получает тот же список и --auto=torst,ssl_err, убраны OOB-хвосты\n• Авто-фолбэк теперь срабатывает после первой 3-секундной паузы (--tls-timeout 3:1:16384), а не после 10 секунд, когда клиент уже закрыл запрос; мониторинг отключается после 16 КБ, не рвя установившиеся потоки\n• Тестер: новый режим «Матрица TSPU» (сотни iOS-допустимых комбинаций split/disorder/tlsrec/mod-http без fake/oob/md5sig/tls-sni), строгий иностранный гейт TLS+HTTP и устойчивой загрузки ≥3 МиБ с зарубежного googlevideo.com, классификация причин отказа DPI, исправлено определение TLS 1.3 (772), www.youtube.com стал диагностической целью, медиа-URL берётся через youtubei.googleapis.com\n• Добавлены примеры гибридной маршрутизации sing-box (singbox/hybrid-routing.example.json и youtube-proxy.example.json) для вывода иностранного googlevideo и заблокированных Telegram DC через внешний прокси, а также CLI-бенчмарк scripts/strategy_bench.py",
+      "downloadURL": "https://github.com/a3276940-pixel/zapret-ios/releases/download/v1.3.2/Zapret.ipa",
+      "size": 1398114
     },
     {
       "name": "Zapret Lite",
@@ -121,6 +130,15 @@
       "category": "utilities",
       "screenshots": [],
       "versions": [
+        {
+          "version": "1.3.2",
+          "buildVersion": "26",
+          "date": "2027-01-02T01:46:48Z",
+          "localizedDescription": "• Обновлены стратегии по итогам анализа логов: OOB/DISOOB полностью убраны из автоматических запасных цепочек, добавлена поэтапная не-OOB цепочка (tlsrec 1+s, двойной tlsrec, split+disorder+tlsrec, мультисплит), отдельный агрессивный профиль googlevideo.com\n• Исправлены «Свои параметры»: сегменты -An/-A/--auto больше не создают глобальные группы без hostlist, каждая группа получает тот же список и --auto=torst,ssl_err, убраны OOB-хвосты\n• Авто-фолбэк теперь срабатывает после первой 3-секундной паузы (--tls-timeout 3:1:16384), а не после 10 секунд, когда клиент уже закрыл запрос; мониторинг отключается после 16 КБ, не рвя установившиеся потоки\n• Тестер: новый режим «Матрица TSPU» (сотни iOS-допустимых комбинаций split/disorder/tlsrec/mod-http без fake/oob/md5sig/tls-sni), строгий иностранный гейт TLS+HTTP и устойчивой загрузки ≥3 МиБ с зарубежного googlevideo.com, классификация причин отказа DPI, исправлено определение TLS 1.3 (772), www.youtube.com стал диагностической целью, медиа-URL берётся через youtubei.googleapis.com\n• Добавлены примеры гибридной маршрутизации sing-box (singbox/hybrid-routing.example.json и youtube-proxy.example.json) для вывода иностранного googlevideo и заблокированных Telegram DC через внешний прокси, а также CLI-бенчмарк scripts/strategy_bench.py",
+          "downloadURL": "https://github.com/a3276940-pixel/zapret-ios/releases/download/v1.3.2/ZapretLite.ipa",
+          "size": 1108714,
+          "minOSVersion": "16.0"
+        },
         {
           "version": "1.3.1",
           "buildVersion": "23",
@@ -191,14 +209,32 @@
           "NSLocalNetworkUsageDescription": "Zapret Lite запускает локальный прокси на 127.0.0.1 для sing-box."
         }
       },
-      "version": "1.3.1",
-      "versionDate": "2027-01-01T23:33:20Z",
-      "versionDescription": "• Исправлены стратегии и подбор: убраны lossy hostSplit-оверрайды YouTube для sf/alt12/alt13/exp; тестер теперь добавляет --mod-http h,d как продакшен, логирует точные аргументы, результаты и причины FAIL, а прошлый tester.log сохраняется\n• Исправлены зависания YouTube и Telegram WSS: --tls-timeout 3 заменён на 5:2:16384 (не рвёт установившиеся потоки и отключается после 16 КБ), QUIC/UDP 443 и IPv6 отклоняются мгновенно без method: drop\n• Telegram: DC203 теперь использует WSS-эндпоинт DC2, логи ошибок и close-кодов стали понятными, ожидаемый шум ограничивается по частоте, при сбое WSS выполняется прямой TCP fallback\n• Профиль sing-box обновлён для 1.14+: http_clients и route.default_http_client вместо устаревших independent_cache и download_detour; локальный экспорт остаётся совместим с 1.12+\n• Журналы: метки времени с миллисекундами, безопасная запись и ротация, очистка на месте, экспорт с понятными именами и полный файл диагностики со всеми журналами, версией, устройством, настройками и списками\n• Прокси-режим: в журнал пишутся версия/сборка, ошибки запуска и перезапуска, а также аргументы движка при подробном журнале",
-      "downloadURL": "https://github.com/a3276940-pixel/zapret-ios/releases/download/v1.3.1/ZapretLite.ipa",
-      "size": 1009045
+      "version": "1.3.2",
+      "versionDate": "2027-01-02T01:46:48Z",
+      "versionDescription": "• Обновлены стратегии по итогам анализа логов: OOB/DISOOB полностью убраны из автоматических запасных цепочек, добавлена поэтапная не-OOB цепочка (tlsrec 1+s, двойной tlsrec, split+disorder+tlsrec, мультисплит), отдельный агрессивный профиль googlevideo.com\n• Исправлены «Свои параметры»: сегменты -An/-A/--auto больше не создают глобальные группы без hostlist, каждая группа получает тот же список и --auto=torst,ssl_err, убраны OOB-хвосты\n• Авто-фолбэк теперь срабатывает после первой 3-секундной паузы (--tls-timeout 3:1:16384), а не после 10 секунд, когда клиент уже закрыл запрос; мониторинг отключается после 16 КБ, не рвя установившиеся потоки\n• Тестер: новый режим «Матрица TSPU» (сотни iOS-допустимых комбинаций split/disorder/tlsrec/mod-http без fake/oob/md5sig/tls-sni), строгий иностранный гейт TLS+HTTP и устойчивой загрузки ≥3 МиБ с зарубежного googlevideo.com, классификация причин отказа DPI, исправлено определение TLS 1.3 (772), www.youtube.com стал диагностической целью, медиа-URL берётся через youtubei.googleapis.com\n• Добавлены примеры гибридной маршрутизации sing-box (singbox/hybrid-routing.example.json и youtube-proxy.example.json) для вывода иностранного googlevideo и заблокированных Telegram DC через внешний прокси, а также CLI-бенчмарк scripts/strategy_bench.py",
+      "downloadURL": "https://github.com/a3276940-pixel/zapret-ios/releases/download/v1.3.2/ZapretLite.ipa",
+      "size": 1108714
     }
   ],
   "news": [
+    {
+      "title": "Zapret Lite 1.3.2",
+      "identifier": "release-1.3.2-io.github.absolute2007.zapret.lite",
+      "caption": "• Обновлены стратегии по итогам анализа логов: OOB/DISOOB полностью убраны из автоматических запасных цепочек, добавлена",
+      "date": "2027-01-02T01:46:48Z",
+      "tintColor": "#28DCAA",
+      "appID": "io.github.absolute2007.zapret.lite",
+      "notify": true
+    },
+    {
+      "title": "Zapret 1.3.2",
+      "identifier": "release-1.3.2-io.github.absolute2007.zapret",
+      "caption": "• Обновлены стратегии по итогам анализа логов: OOB/DISOOB полностью убраны из автоматических запасных цепочек, добавлена",
+      "date": "2027-01-02T01:46:48Z",
+      "tintColor": "#28DCAA",
+      "appID": "io.github.absolute2007.zapret",
+      "notify": true
+    },
     {
       "title": "Zapret Lite 1.3.1",
       "identifier": "release-1.3.1-io.github.absolute2007.zapret.lite",
@@ -267,24 +303,6 @@
       "identifier": "release-1.1.3-io.github.absolute2007.zapret",
       "caption": "• Добавлены встроенные дополнения форка (Resources/lists/list-extra.txt): chess.com и chesscomfiles.com, домены Telegram",
       "date": "2026-12-31T16:48:13Z",
-      "tintColor": "#28DCAA",
-      "appID": "io.github.absolute2007.zapret",
-      "notify": true
-    },
-    {
-      "title": "Zapret Lite 1.1.2",
-      "identifier": "release-1.1.2-io.github.absolute2007.zapret.lite",
-      "caption": "• Исправлено подключение Zapret Lite при включённом sing-box: движок теперь привязывается к физическому интерфейсу (Wi-F",
-      "date": "2026-12-31T16:26:48Z",
-      "tintColor": "#28DCAA",
-      "appID": "io.github.absolute2007.zapret.lite",
-      "notify": true
-    },
-    {
-      "title": "Zapret 1.1.2",
-      "identifier": "release-1.1.2-io.github.absolute2007.zapret",
-      "caption": "• Исправлено подключение Zapret Lite при включённом sing-box: движок теперь привязывается к физическому интерфейсу (Wi-F",
-      "date": "2026-12-31T16:26:48Z",
       "tintColor": "#28DCAA",
       "appID": "io.github.absolute2007.zapret",
       "notify": true
