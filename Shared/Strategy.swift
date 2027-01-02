@@ -8,6 +8,10 @@ import Foundation
 /// work through regular sockets: split, disorder (TTL=1 segment), OOB,
 /// TLS record fragmentation and HTTP header tampering. UDP fakes (QUIC,
 /// Discord voice/STUN, games) are reproduced 1:1.
+///
+/// OOB/DISOOB (`--oob`, `--disoob`) are kept only for explicitly selectable
+/// legacy presets: field logs show on-path DPI answers urgent TCP data with an
+/// immediate reset, so they are never part of an automatic fallback chain.
 struct Strategy: Identifiable, Hashable {
     let id: String
     let name: String
@@ -19,12 +23,11 @@ struct Strategy: Identifiable, Hashable {
     let general: [String]
     /// Desync args for list-google (YouTube). Defaults to `general`.
     ///
-    /// A separate recipe is only safe on iOS when it avoids a TTL=1 disorder
-    /// segment over the SNI: `Vendor/byedpi/desync.c` sends that segment with
-    /// TTL=1 and relies on TCP retransmission, so a host split can stall or
-    /// lose every YouTube TLS handshake. Any future per-google override must
-    /// be non-lossy and must be measurable by `StrategyTester` (which tests a
-    /// single recipe for all probes).
+    /// Catalog entries keep sharing `general` here. The engine additionally
+    /// emits a dedicated `googlevideo.com` group before list-google using
+    /// `StrategyCatalog.googlevideoProfile` (aggressive byte-level non-OOB);
+    /// see `EngineArgs.build`. Any per-host override must remain measurable by
+    /// `StrategyTester` (which tests a single recipe for all probes).
     let google: [String]
 
     init(_ id: String, _ name: String, origin: String, summary: String, general: String, google: String? = nil) {
@@ -39,6 +42,13 @@ struct Strategy: Identifiable, Hashable {
     static func split(_ s: String) -> [String] {
         s.split(whereSeparator: { $0 == " " || $0 == "\n" || $0 == "\t" }).map(String.init)
     }
+
+    /// Parses a raw custom byedpi argument string into its `--auto`/`-A`
+    /// group segments. Exposed for `StrategyTester` and diagnostics; the
+    /// engine uses the same parser via `EngineArgs.splitCustomSegments`.
+    static func customSegments(_ args: String) -> [[String]] {
+        EngineArgs.splitCustomSegments(args)
+    }
 }
 
 enum StrategyCatalog {
@@ -48,8 +58,8 @@ enum StrategyCatalog {
 
     /// hostfakesplit analogue used by `alt9` only. On iOS the `--disorder`
     /// part is sent with TTL=1 and waits for TCP retransmission, so using
-    /// this as a per-YouTube override loses the hostname segment on every
-    /// connection; the catalog deliberately has no separate google recipes.
+    /// this as a per-host override loses the hostname segment on every
+    /// connection; `Strategy.google` therefore stays equal to `general`.
     private static let hostSplit = "--split 0+s --disorder 0+se"
 
     static let all: [Strategy] = [
@@ -147,12 +157,61 @@ enum StrategyCatalog {
                  general: "--disorder 1+s"),
     ]
 
-    /// Recipes tried automatically (byedpi --auto=torst,ssl_err) when a
-    /// connection to a listed host looks blocked.
+    /// Reusable aggressive byte-level non-OOB profile: small split offset,
+    /// small disorder into the SNI and two small SNI TLS-record splits.
+    ///
+    /// Every option is accepted by the current `Vendor/byedpi/main.c` parser
+    /// (`--split`/`-s`, `--disorder`/`-d`, `--tlsrec`/`-r`) and none needs
+    /// iOS-unsupported features (`--fake`, `--md5sig`, `--tls-sni`,
+    /// `--oob`, `--disoob`).
+    static let aggressiveByteLevelProfile: [String] =
+        Strategy.split("--split 2 --disorder 1+s --tlsrec 1+s --tlsrec 3+s")
+
+    /// Dedicated profile for `googlevideo.com` and all `*.googlevideo.com`.
+    /// Applied by `EngineArgs.build` before list-google for built-in
+    /// strategies; exposed here so the tester and docs use the same recipe.
+    static let googlevideoProfile: [String] = aggressiveByteLevelProfile
+
+    /// Ordered, deterministic, non-OOB automatic fallback chain.
+    ///
+    /// DPI failure classes inferred from field logs (so future refinements
+    /// target the actual failure instead of adding blind permutations):
+    ///
+    /// 1. Urgent/OOB reset: on-path DPI answers TCP MSG_OOB data
+    ///    (`--oob`, `--disoob`) with an immediate connection reset. Those
+    ///    options therefore never appear in automatic fallbacks or custom
+    ///    trailing groups; they remain only in explicitly selectable legacy
+    ///    presets.
+    /// 2. ClientHello/SNI filtering: the TLS handshake times out or is reset
+    ///    because the ClientHello carries a blocked SNI. The chain escalates
+    ///    from non-lossy TLS record fragmentation (`--tlsrec`, no TTL=1
+    ///    segment) to bounded split+disorder recipes and then to multi-split /
+    ///    double-`--tlsrec` combinations. This is host-agnostic and applies
+    ///    to arbitrary blocked TLS hosts, not only YouTube.
+    /// 3. Post-handshake IP/CDN throttling: some destination IPs complete the
+    ///    TLS handshake and then stall or drop payload. No TCP-level desync
+    ///    can fix that; it needs endpoint/route selection (measured by the
+    ///    tester as a sustained-throughput/range failure). This is also why
+    ///    the TLS timeout stops monitoring after the first response bytes.
+    ///
+    /// Escalation order is deterministic:
+    ///   Tier 1 — non-lossy TLS record fragmentation: single, then double
+    ///            small `--tlsrec` offsets.
+    ///   Tier 2 — bounded split + small-offset disorder paired with `--tlsrec`
+    ///            (TTL=1 loss is bounded and a non-lossy transform is active).
+    ///   Tier 3 — multi-split and double-`--tlsrec` combinations.
+    /// Every recipe avoids `--oob`, `--disoob`, `--fake`, `--md5sig` and
+    /// `--tls-sni`.
     static let fallbacks: [[String]] = [
+        // Tier 1: non-lossy TLS record fragmentation (no TTL=1 segments).
+        Strategy.split("--tlsrec 1+s"),
+        Strategy.split("--tlsrec 1+s --tlsrec 3+s"),
+        // Tier 2: split + small-offset disorder, paired with tlsrec.
+        Strategy.split("--split 2 --disorder 1+s --tlsrec 1+s"),
         Strategy.split("--disorder 1 --tlsrec 1+s"),
-        Strategy.split("--oob 1+s --tlsrec 3+s"),
-        Strategy.split("--split 2 --disoob 1+sm"),
+        // Tier 3: multi-split / double-tlsrec combinations.
+        Strategy.split("--split 1 --split 2 --split 1+s --tlsrec 1+s"),
+        Strategy.split("--split 2 --tlsrec 1+s --tlsrec 3+s"),
     ]
 
     static func custom(_ args: String) -> Strategy {

@@ -1,0 +1,147 @@
+{
+  "dns": {
+    "final": "dns-remote",
+    "servers": [
+      {
+        "path": "/dns-query",
+        "server": "9.9.9.9",
+        "tag": "dns-remote",
+        "type": "https"
+      },
+      {
+        "tag": "dns-local",
+        "type": "local"
+      }
+    ],
+    "strategy": "ipv4_only"
+  },
+  "http_clients": [
+    {
+      "detour": "direct",
+      "tag": "http-direct"
+    }
+  ],
+  "inbounds": [
+    {
+      "address": [
+        "172.19.0.1/30"
+      ],
+      "auto_route": true,
+      "mtu": 1400,
+      "stack": "system",
+      "strict_route": false,
+      "tag": "tun-in",
+      "type": "tun"
+    }
+  ],
+  "log": {
+    "level": "warn"
+  },
+  "outbounds": [
+    {
+      "tag": "direct",
+      "type": "direct"
+    },
+    {
+      "detour": "direct",
+      "domain_resolver": "dns-local",
+      "server": "proxy.example.com",
+      "server_port": 1080,
+      "tag": "proxy-external",
+      "type": "socks",
+      "version": "5"
+    },
+    {
+      "server": "127.0.0.1",
+      "server_port": 10920,
+      "tag": "zapret",
+      "type": "socks",
+      "version": "5"
+    }
+  ],
+  "route": {
+    "auto_detect_interface": true,
+    "default_domain_resolver": "dns-local",
+    "default_http_client": "http-direct",
+    "final": "direct",
+    "rule_set": [
+      {
+        "format": "source",
+        "http_client": "http-direct",
+        "tag": "zapret-domains",
+        "type": "remote",
+        "update_interval": "24h",
+        "url": "https://raw.githubusercontent.com/a3276940-pixel/zapret-ios/main/singbox/zapret-domains.json"
+      }
+    ],
+    "rules": [
+      {
+        "action": "sniff"
+      },
+      {
+        "action": "hijack-dns",
+        "protocol": "dns"
+      },
+      {
+        "action": "reject",
+        "ip_version": 6
+      },
+      {
+        "action": "reject",
+        "protocol": "quic"
+      },
+      {
+        "action": "reject",
+        "network": "udp",
+        "port": 443
+      },
+      {
+        "ip_is_private": true,
+        "outbound": "direct"
+      },
+      {
+        "ip_cidr": [
+          "188.191.127.0/24"
+        ],
+        "outbound": "direct"
+      },
+      {
+        "ip_cidr": [
+          "149.154.175.50/32",
+          "149.154.171.5/32",
+          "91.105.192.100/32"
+        ],
+        "outbound": "proxy-external"
+      },
+      {
+        "domain_suffix": [
+          "googlevideo.com"
+        ],
+        "ip_cidr": [
+          "142.251.150.0/23",
+          "142.251.152.0/23",
+          "142.251.154.0/23",
+          "142.251.156.0/23",
+          "74.125.0.0/16",
+          "173.194.0.0/16",
+          "80.77.175.0/24"
+        ],
+        "outbound": "proxy-external"
+      },
+      {
+        "outbound": "zapret",
+        "rule_set": [
+          "zapret-domains"
+        ]
+      },
+      {
+        "network": "udp",
+        "outbound": "zapret",
+        "port_range": [
+          "50000:50100",
+          "19294:19344"
+        ]
+      }
+    ]
+  }
+}
